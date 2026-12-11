@@ -122,11 +122,11 @@ function arrow(c, a, X, Y, u, color = GO) {
 
 function label(c, text, x, y, u, color, align = 'left', pill = false, W = Infinity) {
   if (!text) return;
-  c.font = '600 ' + Math.round(12 * u) + 'px Inter, system-ui, sans-serif';
-  const w = c.measureText(text).width, pad = 4 * u;
+  c.font = '600 ' + Math.round(14 * u) + 'px system-ui, -apple-system, sans-serif';
+  const w = c.measureText(text).width, pad = 5 * u;
   let lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   lx = Math.max(pad, Math.min(W - w - pad, lx));
-  if (pill) { c.fillStyle = 'rgba(5,7,26,.78)'; c.fillRect(lx - pad, y - 12 * u, w + 2 * pad, 16 * u); }
+  if (pill) { c.fillStyle = 'rgba(5,7,26,.8)'; c.fillRect(lx - pad, y - 14 * u, w + 2 * pad, 19 * u); }
   c.fillStyle = color; c.textAlign = 'left'; c.fillText(text, lx, y);
 }
 

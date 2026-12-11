@@ -46,14 +46,14 @@ If something fails, open **Engine details** at the bottom of the Pose tracking b
 
 ## How the coach works
 
-- **Gap filling** (`coach.js` `fillGaps`): a run of missed frames up to 0.1 s long with tracked frames on both sides is filled by straight-line interpolation. Filled frames are marked, drawn dashed with a "Filled in · estimate" tag, shown amber in the coverage strip, and saved with an `i: 1` flag. Longer gaps stay missed.
+- **Gap filling** (`coach.js` `fillGaps`): a run of missed frames up to 0.1 s long with tracked frames on both sides is filled by straight-line interpolation. Filled frames are marked, drawn dashed with an "Estimate" tag, shown amber in the coverage strip, and saved with an `i: 1` flag. Longer gaps stay missed.
 - **Left/right swaps**: a sudden flip of facing direction is treated as the tracker swapping sides; those frames are swapped back and tagged "Left/right fixed".
 - **Calibration**: the stillest 2 s at the start sets your height on screen and your standing hip level, so hip drop and step lengths are fractions of your height.
 - **Phases**: Kuzushi (first movement to first step), Entry (to hips turned 90°), Turn (to 85% of your full turn), Kake (to settled). Kuzushi, Entry and Turn are scored green, yellow or red; Kake is shown but not scored, because a solo rep has no uke's weight.
 - **Checks**: pulling hand rises and draws in, hip arm reaches around, step order, hip drop, turn completes, feet set, upright through the turn, plus joint-angle gaps against the reference (time-aligned with DTW) and phase timing. Angles are rounded to 5°, and every threshold is a starting guess listed in `coach.js` `T`.
 - **Ghost**: the reference skeleton, turned to face the way you faced at the start, scaled to your height, and drawn beside or over you. "Matched to you" uses the DTW alignment; "Real time" plays it at its own speed from your first movement.
 - **Tip pictures** (`visuals.js` picks what to show, `tipviz.js` draws it): under each tip, a small looping window cropped to the body part the tip is about (pulling hand, hip arm, hips, feet, trunk or one joint), your skeleton against the gold reference, timed to the frames around the moment the tip is about, with an arrow or line showing the fix. Most are drawn as the camera saw you; turn, hip-arm and feet tips are drawn from above, rebuilt from the 3D landmarks. Timing tips show time bars instead. When the landmarks around that moment are missing or low-confidence, the tip says so instead of drawing a picture. Tap a tip to jump the main replay to that moment.
-- **Proper throw simulation** (`mannequin.js` builds the motion, `sim3d.js` draws it with plain WebGL): the reference throw on a simple 3D body made of rounded shapes, moved only by the reference's 3D landmarks. The landmarks are centred on the hips, so the step forward is rebuilt by keeping the planted foot still from frame to frame. Play, pause, scrub, 1×, ½× and ¼×, phase buttons, four views, drag sideways to walk around it. It is mirrored when Throwing side is Left. If WebGL is off, a flat drawing of the same body is shown.
+- **Proper throw simulation** (`mannequin.js` builds the motion, `sim3d.js` draws it with plain WebGL): the reference throw on a 3D judoka in a white gi (jacket, crossed lapels, sleeves, trousers, dark belt) built from smooth tapered shapes with soft shading and a contact shadow on the mat, moved only by the reference's 3D landmarks. The landmarks are centred on the hips, so the step forward is rebuilt by keeping the planted foot still from frame to frame. Play, pause, scrub, 1×, ½× and ¼×, phase buttons, four views, drag sideways to walk around it. It is mirrored when Throwing side is Left. If WebGL is off, a flat drawing of the same body is shown.
 - **Reference**: the built-in reference is a parametric O-goshi generated from hand-set keyframes (`reference.js`). It is not a recording of anyone. You can import another reference as JSON; it must name its license in `source.license`.
 
 ## Tests
@@ -68,7 +68,8 @@ If something fails, open **Engine details** at the bottom of the Pose tracking b
 4. Coach (phases, checkpoints, colours, cues): done
 5. History (skeleton-only reps kept on the device): done
 6. Static host, offline PWA, live camera: done
-7. Tip pictures, proper throw simulation, one-state phone layout: this version (0.4)
+7. Tip pictures, proper throw simulation, one-state phone layout: done (0.4)
+8. Judoka-looking simulation body, phone layout polish, offline system fonts: this version (0.5)
 
 ## Credits
 

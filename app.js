@@ -9,7 +9,7 @@ import { cueVisual, keyMs } from './visuals.js';
 import { drawTip } from './tipviz.js';
 import { mountSim } from './sim3d.js';
 
-const APP_VERSION = '0.4';
+const APP_VERSION = '0.5';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
 let fps = 30, auto = true, cur = 0, total = 1, url = null, pending = null, seeking = false, dragging = false;
@@ -35,7 +35,8 @@ let live = null; // live camera state
 const msg = e => e && e.message ? e.message : (e && e.type ? e.type + ' event' : String(e));
 const diag = [];
 function log(s) { diag.push(s); $('diag').textContent = diag.slice(-16).join('\n'); }
-function pstat(s, bad) { const e = $('pStat'); e.textContent = s; e.classList.toggle('bad', !!bad); }
+// The model status line under the video: shown with the Open and Record buttons, and whenever something went wrong.
+function pstat(s, bad) { const e = $('pStat'); e.textContent = s; e.classList.toggle('bad', !!bad); e.hidden = !bad && e.dataset.quiet === '1'; }
 const nextTs = step => (ts = Math.max(ts + (step || 1), performance.now()));
 
 /* ---- settings kept on this phone ---- */
@@ -119,7 +120,7 @@ function draw() {
   tag.className = 'ptag';
   if (!skelOn) { tag.hidden = true; return; }
   if (!p) { tag.hidden = false; tag.textContent = p === null ? 'No pose' : 'Not tracked'; tag.classList.toggle('miss', p === null); return; }
-  if (p.interp) { tag.hidden = false; tag.textContent = 'Filled in · estimate'; tag.classList.add('fill'); }
+  if (p.interp) { tag.hidden = false; tag.textContent = 'Estimate'; tag.classList.add('fill'); }
   else if (p.swap) { tag.hidden = false; tag.textContent = 'Left/right fixed'; tag.classList.add('swap'); }
   else tag.hidden = true;
   drawPose(toPx(p, D), D.w, D.h, { dash: !!p.interp });
@@ -150,6 +151,7 @@ function summary() {
   let done = 0, hit = 0, fill = 0, g = null; const miss = [];
   for (let f = 0; f < total; f++) { const p = cache[f]; if (p === undefined) { g = null; continue; } done++; if (p) { if (p.interp) fill++; else hit++; g = null; } else if (g && g[1] === f - 1) g[1] = f; else { g = [f, f]; miss.push(g); } }
   $('again').hidden = analysing || done >= total || mode === 'skel';
+  $('acts').hidden = ![...$('acts').children].some(e => !e.hidden);
   if (!done) { el.textContent = ''; return; }
   const rng = ([a, b]) => a === b ? 'frame ' + (a + 1) : 'frames ' + (a + 1) + '–' + (b + 1);
   let t = 'Pose found in ' + hit + ' of ' + done + ' frames' + (done < total ? ' (' + (total - done) + ' not tracked yet)' : '') + '.';
@@ -179,14 +181,16 @@ function applyState() {
   $('closeClip').hidden = st !== 'replay';
   $('save').hidden = !(st === 'replay' && $('save').getAttribute('href'));
   $('closeRep').hidden = $('toHist').hidden = st !== 'saved';
+  if (st !== 'replay') $('again').hidden = true;
   $('acts').hidden = ![...$('acts').children].some(e => !e.hidden);
+  const ps = $('pStat'); ps.dataset.quiet = st === 'empty' ? '' : '1'; ps.hidden = st !== 'empty' && !ps.classList.contains('bad');
 }
 
 /* ---- clip player ---- */
 function show() {
   applyState();
-  const lab = mode === 'skel' ? 'Saved skeleton · ' : '';
-  $('badge').textContent = lab + 'Frame ' + (cur + 1) + ' / ' + total;
+  // short enough to fit beside the tag on the narrowest iPhone
+  $('badge').textContent = (mode === 'skel' ? 'Saved · ' : 'Frame ') + (cur + 1) + ' / ' + total;
   $('dFrame').textContent = (cur + 1) + ' / ' + total;
   $('dTime').textContent = fmt(cur / fps);
   $('tcur').textContent = fmt(cur / fps);
@@ -587,7 +591,7 @@ function renderSim() {
   if (key === simKey) return; simKey = key;
   const ok = !!(coach.refPrep && coach.refPrep.ok), left = settings.side === 'left';
   const shown = sim.load(coach.refDisp, r.fps, ok ? coach.refPrep.ph : null, ok ? coach.refPrep.cal.start : 0, left);
-  $('simInfo').textContent = shown ? (r.name || 'The reference') + ' on a simple 3D body, moved only by the reference’s landmarks. ' +
+  $('simInfo').textContent = shown ? (r.name || 'The reference') + ' on a 3D judoka in a white gi, moved only by the reference’s landmarks. ' +
     (left ? 'Mirrored for a left-handed throw. ' : '') + (r.builtin ? 'The built-in reference is generated from keyframes, not a recording of a person, so read it as a textbook shape. ' : '') +
     'It is a solo rep: uke is only marked as a gold ring on the mat.' + (ok ? '' : ' The phases could not be found in this reference, so the phase buttons are off.') : '';
 }

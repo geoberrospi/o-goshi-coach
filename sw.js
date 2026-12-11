@@ -1,6 +1,6 @@
-// Offline cache for O-Goshi Coach. Only this site's own files and its fonts are cached.
+// Offline cache for O-Goshi Coach. Only this site's own files are cached; the page uses the phone's own fonts.
 // Clips and recordings are blob: URLs inside the page and never pass through here.
-const VERSION = 'ogc-v3';
+const VERSION = 'ogc-v4';
 // The pose engine and model live in their own cache, named for their versions, so app updates don't download them again.
 const ENGINE_CACHE = 'ogc-engine-1.2.3-4eaa5eb7';
 const SHELL = ['./', './index.html', './app.js', './coach.js', './reference.js', './store.js', './visuals.js', './tipviz.js', './mannequin.js', './sim3d.js', './manifest.webmanifest',
@@ -40,11 +40,6 @@ async function networkFirst(req) {
     throw err;
   }
 }
-async function fonts(req) {
-  const hit = await caches.match(req);
-  const net = fetch(req).then(async res => { if (res.ok || res.type === 'opaque') (await caches.open(VERSION)).put(req, res.clone()); return res; }).catch(() => hit);
-  return hit || net;
-}
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -54,7 +49,5 @@ self.addEventListener('fetch', e => {
     // Engine and model paths carry their version, so they never change: serve from cache.
     if (u.pathname.includes('/mediapipe/') || u.pathname.includes('/models/')) e.respondWith(cacheFirst(req));
     else e.respondWith(networkFirst(req));
-  } else if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') {
-    e.respondWith(fonts(req));
   }
 });

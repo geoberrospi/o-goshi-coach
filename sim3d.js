@@ -23,19 +23,21 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const lerpJ = (A, B, k) => A.map((q, i) => [q[0] + (B[i][0] - q[0]) * k, q[1] + (B[i][1] - q[1]) * k, q[2] + (B[i][2] - q[2]) * k]);
 function project(VP, p) { const x = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], y = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13], w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; return [x / w, y / w, w]; }
 
-/* ---------- meshes: a capped unit tube (y 0..1, radius 1), a unit sphere, a unit disc ---------- */
-export function tubeMesh(seg = 18) {
-  const P = [], N = [], I = [];
-  for (let r = 0; r <= 1; r++) for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; P.push(Math.cos(a), r, Math.sin(a)); N.push(Math.cos(a), 0, Math.sin(a)); }
-  for (let i = 0; i < seg; i++) { const a = i, b = i + 1, c = i + seg + 1, d = i + seg + 2; I.push(a, c, b, b, c, d); }
-  for (const r of [0, 1]) { // end caps
-    const c0 = P.length / 3; P.push(0, r, 0); N.push(0, r ? 1 : -1, 0);
-    for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; P.push(Math.cos(a), r, Math.sin(a)); N.push(0, r ? 1 : -1, 0); }
-    for (let i = 0; i < seg; i++) I.push(c0, c0 + 1 + i, c0 + 2 + i);
-  }
+/* ---------- meshes: a unit capsule (shaped in the vertex shader), a unit sphere, a unit disc ---------- */
+// Capsule vertex: aP = (cos a, t, sin a) with t 0..1 along the tube; aN = (ring scale, cap height, 1 on the
+// side wall / 0 on the rounded ends). The shader turns these into the part's real shape.
+export function capsuleMesh(seg = 20, rings = 10, capRings = 5) {
+  const P = [], N = [], I = [], rows = [];
+  const row = (t, k, e, wall) => { rows.push(P.length / 3); for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; P.push(Math.cos(a), t, Math.sin(a)); N.push(k, e, wall); } };
+  for (let j = capRings; j >= 1; j--) { const th = j / capRings * Math.PI / 2; row(0, Math.cos(th), -Math.sin(th), 0); }
+  row(0, 1, 0, 0);
+  for (let j = 0; j <= rings; j++) row(j / rings, 1, 0, 1);
+  row(1, 1, 0, 0);
+  for (let j = 1; j <= capRings; j++) { const th = j / capRings * Math.PI / 2; row(1, Math.cos(th), Math.sin(th), 0); }
+  for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < seg; i++) { const a = rows[r] + i, c = rows[r + 1] + i; I.push(a, c, a + 1, a + 1, c, c + 1); }
   return { P, N, I };
 }
-export function sphereMesh(us = 18, vs = 12) {
+export function sphereMesh(us = 20, vs = 14) {
   const P = [], N = [], I = [];
   for (let j = 0; j <= vs; j++) for (let i = 0; i <= us; i++) {
     const th = j / vs * Math.PI, ph = i / us * Math.PI * 2, x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph);
@@ -51,44 +53,74 @@ function discMesh(seg = 64) {
   return { P, N, I };
 }
 
+// The same capsule shaping as the vertex shader, in JavaScript: used by the 2D fallback's outlines and by tests.
+// u: { K, B, W, caps, L }. Returns the local position and (unnormalised) normal of one mesh vertex.
+export function capsuleVertex(u, ap, an) {
+  const rad = t => { const g = (a, c, w) => a ? a * Math.exp(-(((t - c) / w) ** 2)) : 0, k = 1 + g(u.B[0], u.B[1], u.W[0]) + g(u.B[2], u.B[3], u.W[1]); return [(u.K[0] + (u.K[2] - u.K[0]) * t) * k, (u.K[1] + (u.K[3] - u.K[1]) * t) * k]; };
+  const t = ap[1], r = rad(t);
+  if (an[2] > 0.5) {
+    const t0 = Math.max(t - 0.01, 0), t1 = Math.min(t + 0.01, 1), r0 = rad(t0), r1 = rad(t1), dx = (r1[0] - r0[0]) / ((t1 - t0) * u.L), dz = (r1[1] - r0[1]) / ((t1 - t0) * u.L);
+    return { l: [ap[0] * r[0], t * u.L, ap[2] * r[1]], n: [ap[0] / r[0], -(ap[0] * ap[0] * dx / r[0] + ap[2] * ap[2] * dz / r[1]), ap[2] / r[1]] };
+  }
+  const ry = Math.max(1e-3, (t < 0.5 ? u.caps[0] : u.caps[1]) * 0.5 * (r[0] + r[1]));
+  return { l: [ap[0] * an[0] * r[0], t * u.L + an[1] * ry, ap[2] * an[0] * r[1]], n: [ap[0] * an[0] / r[0], an[1] / ry, ap[2] * an[0] / r[1]] };
+}
+
 const VS = `attribute vec3 aP; attribute vec3 aN;
-uniform mat4 uVP; uniform mat3 uR; uniform vec3 uT; uniform vec4 uK; uniform float uLen; uniform float uMode;
+uniform mat4 uVP; uniform mat3 uR; uniform vec3 uT; uniform vec4 uK; uniform vec4 uB; uniform vec2 uW; uniform vec2 uC;
+uniform float uLen; uniform float uMode;
 varying vec3 vN; varying vec3 vW; varying vec2 vF;
+float g(float a, float c, float w, float t) { float d = (t - c) / w; return a * exp(-d * d); }
+vec2 rad(float t) { return mix(uK.xy, uK.zw, t) * (1.0 + g(uB.x, uB.y, uW.x, t) + g(uB.z, uB.w, uW.y, t)); }
 void main() {
   vec3 l; vec3 n; vF = vec2(0.0);
   if (uMode < 0.5) {
-    float rx = mix(uK.x, uK.z, aP.y), rz = mix(uK.y, uK.w, aP.y);
-    l = vec3(aP.x * rx, aP.y * uLen, aP.z * rz);
-    if (abs(aN.y) > 0.5) n = vec3(0.0, aN.y, 0.0);
-    else { vec3 h = normalize(vec3(aN.x / rx, 0.0, aN.z / rz)); n = vec3(h.x, ((uK.x + uK.y) - (uK.z + uK.w)) * 0.5 / uLen, h.z); }
+    float t = aP.y; vec2 r = rad(t);
+    if (aN.z > 0.5) {
+      float t0 = max(t - 0.01, 0.0), t1 = min(t + 0.01, 1.0);
+      vec2 d = (rad(t1) - rad(t0)) / ((t1 - t0) * uLen);
+      l = vec3(aP.x * r.x, t * uLen, aP.z * r.y);
+      n = vec3(aP.x / r.x, -(aP.x * aP.x * d.x / r.x + aP.z * aP.z * d.y / r.y), aP.z / r.y);
+    } else {
+      float ry = max(0.001, (t < 0.5 ? uC.x : uC.y) * 0.5 * (r.x + r.y));
+      l = vec3(aP.x * aN.x * r.x, t * uLen + aN.y * ry, aP.z * aN.x * r.y);
+      n = vec3(aP.x * aN.x / r.x, aN.y / ry, aP.z * aN.x / r.y);
+    }
   } else if (uMode < 1.5) { vec3 s = vec3(uK.x, uLen, uK.y); l = aP * s; n = aN / s; }
-  else { l = vec3(aP.x * uLen, 0.0, aP.z * uLen); n = vec3(0.0, 1.0, 0.0); vF = l.xz; }
+  else { l = vec3(aP.x * uLen, 0.0, aP.z * uLen); n = vec3(0.0, 1.0, 0.0); }
   vec3 w = uR * l + uT; vW = w; vN = uR * n; if (uMode > 1.5) vF = w.xz;
   gl_Position = uVP * vec4(w, 1.0);
 }`;
+// Lighting: one warm key light from your front and above, cool sky and blue-mat bounce, a little darkening
+// near the floor, a soft shine on skin and belt, a faint cool rim. The mat gets soft shadows under the body.
 const FS = `precision mediump float;
-uniform vec3 uColor; uniform float uFMode; uniform vec3 uEye; uniform vec3 uCen; uniform float uFloorR;
-uniform vec3 uSh[4]; uniform vec2 uUke;
+uniform vec3 uColor; uniform vec2 uMat; uniform float uFMode; uniform vec3 uEye; uniform vec3 uL; uniform vec3 uCen; uniform float uFloorR;
+uniform vec4 uSh[8]; uniform vec2 uUke;
 varying vec3 vN; varying vec3 vW; varying vec2 vF;
 void main() {
   if (uFMode > 1.5) {
     float d = length(vF - uCen.xz);
-    float a = 1.0 - smoothstep(uFloorR * 0.55, uFloorR, d);
-    vec2 g = abs(fract(vF + 0.5) - 0.5);
-    float line = 1.0 - smoothstep(0.0, 0.012, min(g.x, g.y));
-    vec3 c = mix(vec3(0.16, 0.22, 0.48), vec3(0.24, 0.31, 0.6), line * 0.6);
+    float a = 1.0 - smoothstep(uFloorR * 0.5, uFloorR, d);
+    vec2 q2 = abs(fract(vF * vec2(1.0, 0.5) + 0.5) - 0.5);
+    float line = 1.0 - smoothstep(0.0, 0.01, min(q2.x, q2.y * 2.0));
+    vec3 c = mix(vec3(0.17, 0.24, 0.5), vec3(0.11, 0.16, 0.36), line * 0.5);
     float sh = 0.0;
-    for (int i = 0; i < 4; i++) { vec2 q = vF - uSh[i].xy; sh += exp(-dot(q, q) / (uSh[i].z * uSh[i].z)); }
-    c *= 1.0 - 0.55 * clamp(sh, 0.0, 1.0);
+    for (int i = 0; i < 8; i++) { vec2 q = vF - uSh[i].xy; sh += uSh[i].w * exp(-dot(q, q) / (uSh[i].z * uSh[i].z)); }
+    c *= 1.0 - 0.62 * (1.0 - exp(-1.4 * sh));
     float ring = 1.0 - smoothstep(0.0, 0.015, abs(length(vF - uUke) - 0.16));
-    c = mix(c, vec3(1.0, 0.83, 0.3), ring * 0.8);
-    gl_FragColor = vec4(c * a + vec3(0.02, 0.03, 0.1) * (1.0 - a), 1.0);
+    c = mix(c, vec3(1.0, 0.83, 0.3), ring * 0.75);
+    gl_FragColor = vec4(mix(vec3(0.035, 0.05, 0.13), c, a), 1.0);
     return;
   }
-  vec3 N = normalize(vN); vec3 L = normalize(vec3(0.45, 0.85, 0.35)); vec3 V = normalize(uEye - vW);
+  vec3 N = normalize(vN); vec3 V = normalize(uEye - vW);
   if (dot(N, V) < 0.0) N = -N;
-  float diff = max(dot(N, L), 0.0), hemi = 0.5 + 0.5 * N.y, rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  vec3 c = uColor * (0.28 + 0.32 * hemi + 0.55 * diff) + vec3(0.1, 0.12, 0.2) * rim;
+  float wrap = clamp((dot(N, uL) + 0.3) / 1.3, 0.0, 1.0);
+  vec3 amb = mix(vec3(0.26, 0.3, 0.48), vec3(0.62, 0.68, 0.85), 0.5 + 0.5 * N.y);
+  float ao = 0.72 + 0.28 * smoothstep(0.0, 0.35, vW.y);
+  vec3 H = normalize(uL + V);
+  float sp = uMat.x * pow(max(dot(N, H), 0.0), uMat.y);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  vec3 c = uColor * (amb * 0.5 + vec3(1.0, 0.97, 0.9) * 0.74 * wrap) * ao + vec3(sp) + vec3(0.12, 0.14, 0.22) * rim * 0.6;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -101,7 +133,7 @@ function makeGL(canvas) {
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uR', 'uT', 'uK', 'uLen', 'uMode', 'uFMode', 'uColor', 'uEye', 'uCen', 'uFloorR', 'uSh', 'uUke']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uR', 'uT', 'uK', 'uB', 'uW', 'uC', 'uLen', 'uMode', 'uFMode', 'uColor', 'uMat', 'uEye', 'uL', 'uCen', 'uFloorR', 'uSh', 'uUke']) U[n] = gl.getUniformLocation(prog, n);
   const aP = gl.getAttribLocation(prog, 'aP'), aN = gl.getAttribLocation(prog, 'aN');
   const upload = m => {
     const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.P), gl.STATIC_DRAW);
@@ -109,7 +141,7 @@ function makeGL(canvas) {
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.I), gl.STATIC_DRAW);
     return { pb, nb, ib, n: m.I.length };
   };
-  const meshes = { tube: upload(tubeMesh()), ball: upload(sphereMesh()), disc: upload(discMesh()) };
+  const meshes = { tube: upload(capsuleMesh()), ball: upload(sphereMesh()), disc: upload(discMesh()) };
   gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN); gl.enable(gl.DEPTH_TEST);
   let bound = null;
   const bind = m => { if (bound === m) return; bound = m; gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); };
@@ -119,25 +151,25 @@ function makeGL(canvas) {
     kind: 'webgl',
     draw(scene) {
       const W = canvas.width, H = canvas.height;
-      gl.viewport(0, 0, W, H); gl.clearColor(0.02, 0.03, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniformMatrix4fv(U.uVP, false, new Float32Array(scene.VP)); gl.uniform3fv(U.uEye, scene.eye);
-      // floor, with soft shadows under the feet, hips and shoulders, and a ring where uke stands
+      bound = null;
+      gl.viewport(0, 0, W, H); gl.clearColor(0.035, 0.05, 0.13, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(U.uVP, false, new Float32Array(scene.VP)); gl.uniform3fv(U.uEye, scene.eye); gl.uniform3fv(U.uL, scene.light);
+      // floor, with soft shadows under the body and a ring where uke stands
       gl.uniform1f(U.uMode, 2); gl.uniform1f(U.uFMode, 2); gl.uniform3fv(U.uCen, scene.cen); gl.uniform1f(U.uFloorR, scene.floorR); gl.uniform1f(U.uLen, scene.floorR);
       gl.uniformMatrix3fv(U.uR, false, I3); gl.uniform3fv(U.uT, [scene.cen[0], 0, scene.cen[2]]);
-      gl.uniform3fv(U.uSh, scene.shadows.flat()); gl.uniform2fv(U.uUke, scene.uke);
+      gl.uniform4fv(U.uSh, scene.shadows.flat()); gl.uniform2fv(U.uUke, scene.uke);
       bind(meshes.disc); gl.drawElements(gl.TRIANGLES, meshes.disc.n, gl.UNSIGNED_SHORT, 0);
       for (const p of scene.parts) {
-        gl.uniform3fv(U.uColor, p.color);
+        gl.uniform3fv(U.uColor, p.color); gl.uniform2fv(U.uMat, p.mat);
         if (p.type === 'ball') {
           gl.uniform1f(U.uMode, 1); gl.uniform1f(U.uFMode, 1); gl.uniform4fv(U.uK, [p.r[0], p.r[2], 0, 0]); gl.uniform1f(U.uLen, p.r[1]);
           gl.uniformMatrix3fv(U.uR, false, p.R ? mat3(p.R) : I3); gl.uniform3fv(U.uT, p.at);
           bind(meshes.ball); gl.drawElements(gl.TRIANGLES, meshes.ball.n, gl.UNSIGNED_SHORT, 0);
         } else {
           const d = sub(p.b, p.a), L = Math.hypot(d[0], d[1], d[2]); if (L < 1e-4) continue;
-          const R = basisAlong(d, p.type === 'torso' ? p.R[0] : (p.hint || [1, 0, 0]));
           gl.uniform1f(U.uMode, 0); gl.uniform1f(U.uFMode, 0); gl.uniform1f(U.uLen, L);
-          gl.uniform4fv(U.uK, p.type === 'torso' ? [p.rx0, p.rz0, p.rx1, p.rz1] : [p.r0, p.r0, p.r1, p.r1]);
-          gl.uniformMatrix3fv(U.uR, false, mat3(R)); gl.uniform3fv(U.uT, p.a);
+          gl.uniform4fv(U.uK, p.K); gl.uniform4fv(U.uB, p.B); gl.uniform2fv(U.uW, p.W); gl.uniform2fv(U.uC, p.caps);
+          gl.uniformMatrix3fv(U.uR, false, mat3(basisAlong(d, p.hint || [1, 0, 0]))); gl.uniform3fv(U.uT, p.a);
           bind(meshes.tube); gl.drawElements(gl.TRIANGLES, meshes.tube.n, gl.UNSIGNED_SHORT, 0);
         }
       }
@@ -155,14 +187,13 @@ export function make2D(canvas) {
     draw(scene) {
       const W = canvas.width, H = canvas.height, P = p => { const q = project(scene.VP, p); return [(q[0] + 1) / 2 * W, (1 - q[1]) / 2 * H, q[2]]; };
       const px = (at, r) => { const a = P(at), b = P([at[0], at[1] + r, at[2]]); return Math.abs(a[1] - b[1]); };
-      c.fillStyle = '#05071a'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#090d21'; c.fillRect(0, 0, W, H);
       c.fillStyle = '#26326a'; c.beginPath();
       for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, q = P([scene.cen[0] + Math.cos(a) * scene.floorR * 0.8, 0, scene.cen[2] + Math.sin(a) * scene.floorR * 0.8]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
       c.fill();
       const items = scene.parts.map(p => {
         if (p.type === 'ball') { const q = P(p.at); return { z: q[2], f: () => { c.fillStyle = css(p.color); c.beginPath(); c.arc(q[0], q[1], px(p.at, (p.r[0] + p.r[1] + p.r[2]) / 3), 0, 7); c.fill(); } }; }
-        const a = P(p.a), b = P(p.b), r0 = p.type === 'torso' ? (p.rx0 + p.rz0) / 2 : p.r0, r1 = p.type === 'torso' ? (p.rx1 + p.rz1) / 2 : p.r1;
-        const w = px(p.a, (r0 + r1));
+        const a = P(p.a), b = P(p.b), w = px(p.a, (p.K[0] + p.K[1] + p.K[2] + p.K[3]) / 2);
         return { z: (a[2] + b[2]) / 2, f: () => { c.strokeStyle = css(p.color); c.lineCap = 'round'; c.lineWidth = Math.max(2, w); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } };
       });
       items.sort((x, y) => y.z - x.z); for (const it of items) it.f();
@@ -181,9 +212,13 @@ export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtr
   const cen = motion.cen || [0, 0, 0], tgt = [cen[0], motion.height * 0.5, cen[2]];
   const eye = [tgt[0] + Math.sin(yw) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(yw) * Math.cos(pt) * dist];
   const VP = mul4(perspective(fy, aspect, 0.1, 40), lookAt(eye, tgt, [0, 1, 0]));
-  const mid = (a, b) => [(J[a][0] + J[b][0]) / 2, (J[a][2] + J[b][2]) / 2];
-  const shadows = [[...mid(29, 31), 0.13], [...mid(30, 32), 0.13], [...mid(23, 24), 0.24], [...mid(11, 12), 0.2]];
-  return { VP, eye, J, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: motion.uke || [0, 0.62], parts: bodyParts(J, motion.height) };
+  // key light from your front-left and above (front-right for a left-handed throw, so it looks the same)
+  const light = norm([left ? -0.5 : 0.5, 0.82, 0.3]);
+  // soft shadows: each blob is a body point pushed along the light onto the mat, wider and fainter the higher it is
+  const avg = ids => ids.reduce((s, i) => [s[0] + J[i][0] / ids.length, s[1] + J[i][1] / ids.length, s[2] + J[i][2] / ids.length], [0, 0, 0]);
+  const blob = (p, r0, k = 1) => [p[0] - 0.35 * light[0] / light[1] * p[1], p[2] - 0.35 * light[2] / light[1] * p[1], r0 + 0.14 * p[1], k / (1 + 1.2 * p[1])];
+  const shadows = [blob(avg([29, 31]), 0.085, 1.5), blob(avg([30, 32]), 0.085, 1.5), blob(J[25], 0.08), blob(J[26], 0.08), blob(avg([23, 24]), 0.12), blob(avg([11, 12]), 0.12), blob(J[0], 0.08), blob(avg([15, 16]), 0.06)];
+  return { VP, eye, J, light, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: motion.uke || [0, 0.62], parts: bodyParts(J, motion.height) };
 }
 export { project };
 

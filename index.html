@@ -10,19 +10,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>O-Goshi Coach</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm coaching tool, few words, big controls for a phone at the mat
    IDEA: a judo-blue gi panel the clip sits in, like a review monitor at a dojo
    PICTURE: the video itself, large, with a frame readout and a red timeline pointer
-   COLOUR and TYPE: judo blue dominant, white support, hinomaru red accent; Barlow Condensed + Inter
+   COLOUR and TYPE: judo blue dominant, white support, hinomaru red accent; the phone's own fonts (works offline)
+   LEGEND (same everywhere): you red (left) and blue (right), Ghost gold, phases green / yellow / red / gray
    LAYOUT: one column, video first, transport row, then readouts */
-:root{color-scheme:light dark;--bg:light-dark(#f7f7f4,#0b0f22);--ink:light-dark(#12162b,#eef0f8);--mute:light-dark(#5b6074,#a3a9c2);--blue:#1c2c78;--blue2:light-dark(#24389a,#2a3fa8);--red:#e2382c;--line:light-dark(#d9dae2,#262c4a);--card:light-dark(#ffffff,#141a36)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--head:"Avenir Next Condensed","Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--meL:#ff5a4e;--meR:#72b8ff;--gold:#ffd34d;--pg:#3fbf6f;--py:#f2c230;--pr:#ff5a4e;--pn:#8a90a8;
+ color-scheme:light dark;--bg:#f4f5f1;--ink:#12162b;--mute:#565c72;--blue:#1c2c78;--blue2:#24389a;--red:#e2382c;--line:#d9dae2;--card:#ffffff;--card2:#f4f5f8;--shadow:0 1px 2px rgba(18,22,43,.06),0 4px 14px rgba(18,22,43,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f22;--ink:#eef0f8;--mute:#a3a9c2;--blue2:#2a3fa8;--line:#262c4a;--card:#141a36;--card2:#10152d;--shadow:none}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip}
 button,select,label.btn{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -30,63 +30,73 @@ button,select,label.btn{font:inherit;color:inherit}
 </head>
 <body>
 <style>
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:max(18px,calc(env(safe-area-inset-top) + 8px)) max(4vw,16px,env(safe-area-inset-right)) 10px max(4vw,16px,env(safe-area-inset-left));max-width:960px;margin:auto}
-h1{font:700 clamp(32px,6vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,16px,env(safe-area-inset-right)) 12px max(4vw,16px,env(safe-area-inset-left));max-width:960px;margin:auto}
+h1{font:700 34px/1.05 var(--head);margin:0;letter-spacing:.01em}
 .step{color:var(--mute);font-size:14px;white-space:nowrap}
-@media (max-width:520px){h1{font-size:30px}.step{display:none}}
+@media (max-width:560px){h1{font-size:28px}.step{display:none}}
 </style>
-<header><h1>O-Goshi Coach</h1><span class="step">Eye · Ghost · Coach · History · Simulation</span></header>
+<header><h1>O-Goshi Coach</h1><span class="step">Replay · Coach · Simulation · History</span></header>
 
 <style>
-.stage{background:var(--blue);padding:16px max(4vw,16px) 20px}
-.wrap{max-width:960px;margin:auto}
-.screen{position:relative;background:#05071a;border-radius:12px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center}
-.screen.portrait{aspect-ratio:3/4;max-height:70vh;margin-inline:auto}
+/* the video window and everything that belongs to it; controls sit below the window, never over it */
+.stage{background:var(--blue);padding:14px max(4vw,16px,env(safe-area-inset-left)) 18px;color:#fff}
+.wrap{max-width:960px;margin:auto;display:grid;gap:12px}
+.screen{position:relative;background:#05071a;border-radius:14px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center;width:100%}
+.screen.portrait{aspect-ratio:3/4;width:min(100%,calc(68vh * .75),560px);margin-inline:auto}
 #v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block;background:#05071a}
-.screen.portrait{width:min(100%,calc(70vh * .75))}
-.acts{margin-top:12px;justify-content:center}
-.acts .btn{min-height:44px;padding:0 18px;font-size:15px}
-.empty .row{justify-content:center}
-.emsg{color:#ffd0cc!important}
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.empty{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;color:#e8ebff;padding:24px}
-.empty p{margin:0;color:#b9c1ea;max-width:34ch;font-size:15px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;font-weight:600;text-decoration:none}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;color:#e8ebff;padding:24px}
+.empty .row{justify-content:center}
+.empty p{margin:0;color:#c3cae9;max-width:32ch;font-size:15px;line-height:1.45}
+.emsg{color:#ffd0cc!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;font-weight:600;font-size:16px;text-decoration:none;touch-action:manipulation}
 .primary{background:var(--red);color:#fff}
-.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.5);color:#fff}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
-.badge,.ptag{position:absolute;top:10px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:4px 10px;font:600 15px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
-.badge{left:10px}
-.ptag{right:10px;color:#c9cfee;font-size:14px}
+.badge,.ptag{position:absolute;top:8px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:3px 9px;font:600 14px/1.4 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{left:8px;max-width:calc(60% - 12px)}
+.ptag{right:8px;color:#c9cfee;max-width:calc(40% - 12px)}
 .ptag.miss{background:var(--red);color:#fff}
-.prog{margin-top:12px;display:flex;align-items:center;gap:10px;background:rgba(5,7,26,.5);color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
+.ptag.fill{background:var(--py);color:#12162b}
+.ptag.swap{background:var(--meR);color:#12162b}
+.bar2{display:flex;align-items:center;gap:12px;background:rgba(5,7,26,.45);border-radius:14px;padding:10px 12px;font-size:15px}
 .prog .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--red)}
 .prog span{white-space:nowrap;font-variant-numeric:tabular-nums}
-.prog button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600;cursor:pointer}
-.tl{margin-top:14px;display:flex;align-items:center;gap:12px;color:#dfe4ff;font-size:14px;font-variant-numeric:tabular-nums}
-.tl span{white-space:nowrap;min-width:5.5ch}
-input[type=range]{flex:1;accent-color:var(--red);height:32px}
-.cov{margin:4px calc(5.5ch + 12px) 0;height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.08)}
-#cov,#phs{display:block;width:100%;height:100%}
-.phs{margin:4px calc(5.5ch + 12px) 0;height:12px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.06)}
-.ptag.fill{background:#f2c230;color:#12162b}
-.ptag.swap{background:#72b8ff;color:#12162b}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05071a}
-.cambar{margin-top:12px;display:grid;gap:10px;background:rgba(5,7,26,.5);color:#fff;border-radius:12px;padding:12px;font-size:14px}
+.prog button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600;cursor:pointer}
+.cambar{display:grid;gap:10px;background:rgba(5,7,26,.45);border-radius:14px;padding:12px}
 .cambar .row{justify-content:center}
 .cambar[aria-busy=true] .row:first-child{opacity:.45;pointer-events:none}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05071a}
+.countdown{position:absolute;inset:0;display:grid;place-items:center;font:700 min(30vw,160px)/1 var(--head);color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
+.countdown.rec{place-items:start end;padding:10px;font:600 15px/1.4 var(--body)}
+.countdown.rec span{background:var(--red);border-radius:8px;padding:3px 9px}
 .chip.dark{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .chip.dark[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
-.countdown{position:absolute;inset:0;display:grid;place-items:center;font:700 min(30vw,160px)/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
-.countdown.rec{place-items:start end;padding:14px;font:600 16px/1.4 Inter,sans-serif}
-.countdown.rec span{background:var(--red);border-radius:8px;padding:4px 10px}
-.transport{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px}
-.tbtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.tbtn:active{background:rgba(255,255,255,.24)}
-.tbtn.play{width:76px;height:76px;background:#fff;color:var(--blue)}
+#replayCtl{display:grid;gap:6px}
+.tl{display:flex;align-items:center;gap:10px;color:#dfe4ff;font-size:14px;font-variant-numeric:tabular-nums}
+.tl span{white-space:nowrap;min-width:5.5ch}
+.tl span:last-child{text-align:right}
+input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0}
+.cov,.phs{margin:0 calc(5.5ch + 10px);border-radius:4px;overflow:hidden}
+.cov{height:8px;background:rgba(255,255,255,.08)}
+.phs{height:12px;background:rgba(255,255,255,.06)}
+#cov,#phs{display:block;width:100%;height:100%}
+.transport{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:6px}
+.tbtn{width:60px;height:60px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;flex:none}
+.tbtn:active{background:rgba(255,255,255,.26)}
+.tbtn.play{width:72px;height:72px;background:#fff;color:var(--blue)}
 .tbtn svg{width:28px;height:28px;fill:currentColor}
 .tbtn:disabled{opacity:.35}
+.vopts{display:grid;gap:8px;margin-top:8px}
+.vopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.vopt .lab{color:#c3cae9;min-width:4.5em;text-align:right;margin:0}
+.vkey{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:2px 0 0;font-size:13px;color:#c3cae9}
+.vkey b,.key b{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.acts{justify-content:center}
+.acts .btn{min-height:44px;padding:0 18px;font-size:15px}
+.vstat{margin:0;text-align:center;font-size:14px;color:#c3cae9}
+.vstat.bad{color:#fff;background:var(--red);border-radius:10px;padding:8px 12px}
 </style>
 <section class="stage">
  <div class="wrap">
@@ -98,8 +108,8 @@ input[type=range]{flex:1;accent-color:var(--red);height:32px}
    <div class="badge" id="badge" hidden>Frame 1</div>
    <div class="ptag" id="ptag" hidden></div>
    <div class="empty" id="empty">
-    <div class="row" style="justify-content:center"><label class="btn primary" for="file">Open a clip</label><button class="btn ghost" id="camOpen" hidden>Record with camera</button></div>
-    <p>Pick a rep you recorded in the Camera app. Stand still for 2 seconds at the start, whole body in frame.</p>
+    <div class="row"><label class="btn primary" for="file">Open a clip</label><button class="btn ghost" id="camOpen" hidden>Record with camera</button></div>
+    <p>Pick a rep from your Camera roll. Stand still for 2 seconds at the start, whole body in frame.</p>
     <p class="emsg" id="emptyMsg" hidden></p>
    </div>
    <input type="file" id="file" accept="video/*">
@@ -108,98 +118,121 @@ input[type=range]{flex:1;accent-color:var(--red);height:32px}
    <div class="row"><span>Length</span><button class="chip dark" data-len="5" aria-pressed="true">5 s</button><button class="chip dark" data-len="10" aria-pressed="false">10 s</button><button class="chip dark" data-len="15" aria-pressed="false">15 s</button></div>
    <div class="row"><button class="btn primary" id="camRec">Start in 5 s</button><button class="btn ghost" id="camClose">Close camera</button></div>
   </div>
-  <div class="prog" id="prog" hidden><div class="bar"><i id="pbar"></i></div><span id="ptxt">Finding your pose</span><button id="pstop">Stop</button></div>
+  <div class="prog bar2" id="prog" hidden><div class="bar"><i id="pbar"></i></div><span id="ptxt">Finding your pose</span><button id="pstop">Stop</button></div>
   <div id="replayCtl" hidden>
-  <div class="tl"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
-  <div class="cov" title="Tracked frames"><canvas id="cov" aria-hidden="true"></canvas></div>
-  <div class="phs" id="phsWrap" title="Phases" hidden><canvas id="phs" aria-hidden="true"></canvas></div>
-  <div class="transport">
-   <button class="tbtn" id="back" aria-label="Back one frame" disabled><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-   <button class="tbtn play" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
-   <button class="tbtn" id="fwd" aria-label="Forward one frame" disabled><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+   <div class="tl"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
+   <div class="cov" title="Tracked frames"><canvas id="cov" aria-hidden="true"></canvas></div>
+   <div class="phs" id="phsWrap" title="Phases" hidden><canvas id="phs" aria-hidden="true"></canvas></div>
+   <div class="transport">
+    <button class="tbtn" id="back" aria-label="Back one frame" disabled><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="tbtn play" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="tbtn" id="fwd" aria-label="Forward one frame" disabled><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+   </div>
+   <div class="vopts">
+    <div class="vopt"><span class="lab">Speed</span><button class="chip dark" data-rate="0.25" aria-pressed="false">¼×</button><button class="chip dark" data-rate="0.5" aria-pressed="false">½×</button><button class="chip dark" data-rate="1" aria-pressed="true">1×</button></div>
+    <div class="vopt"><span class="lab">Ghost</span><button class="chip dark" data-ghost="off" aria-pressed="false">Off</button><button class="chip dark" data-ghost="beside" aria-pressed="true">Beside</button><button class="chip dark" data-ghost="over" aria-pressed="false">Over</button></div>
+   </div>
+   <p class="vkey"><span><b style="background:var(--meL)"></b>Your left</span><span><b style="background:var(--meR)"></b>Your right</span><span><b style="background:var(--gold)"></b>Ghost</span></p>
   </div>
-  </div>
-  <div class="row acts" id="acts" hidden><a class="btn ghost" id="save" hidden>Save recording to Files</a><button class="btn ghost" id="closeClip" hidden>Close clip</button><button class="btn ghost" id="closeRep" hidden>Close saved rep</button><button class="btn ghost" id="toHist" hidden>History</button></div>
+  <div class="row acts" id="acts" hidden><button class="btn ghost" id="again" hidden>Finish tracking</button><a class="btn ghost" id="save" hidden>Save recording to Files</a><button class="btn ghost" id="closeClip" hidden>Close clip</button><button class="btn ghost" id="closeRep" hidden>Close saved rep</button><button class="btn ghost" id="toHist" hidden>History</button></div>
+  <p class="vstat" id="pStat" role="status">Loading the pose model…</p>
  </div>
 </section>
 
 <style>
-.panel{max-width:960px;margin:auto;padding:18px max(4vw,16px) 32px;display:grid;gap:16px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.panel{max-width:960px;margin:auto;padding:16px max(4vw,16px,env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lab{color:var(--mute);font-size:14px;margin-right:4px}
-.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-variant-numeric:tabular-nums}
+.chip{min-height:44px;min-width:44px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .chip[aria-pressed=true]{background:var(--blue2);border-color:var(--blue2);color:#fff}
-select{min-height:44px;font-size:16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0}
-dl div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-dt{color:var(--mute);font-size:13px}
-dd{margin:0;font:600 20px/1.3 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.other{justify-self:start;background:var(--card);border:1.5px solid var(--line)}
-.hint{color:var(--mute);font-size:14px;margin:0}
-.pose{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
-.pose h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0}
-#pStat{margin:0;font-weight:500}
-#pStat.bad{color:var(--red)}
-.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0}
-.key b{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
-#summary{margin:0;font-variant-numeric:tabular-nums}
-details{font-size:14px;color:var(--mute)}
-summary{cursor:pointer;min-height:32px}
-pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
-.small{min-height:40px;padding:0 16px;font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
-.card h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0}
+.chip:disabled{opacity:.45;cursor:default}
+select{min-height:44px;font-size:16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;max-width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;box-shadow:var(--shadow)}
+.card h2{font:700 26px/1.1 var(--head);margin:0}
+.card h3{font:600 13px/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:6px 0 -2px}
 .card p{margin:0}
+.hint{color:var(--mute);font-size:14px;margin:0;line-height:1.45}
+.msg{font-weight:500}
+.msg.bad{color:var(--red)}
+details{font-size:14px;color:var(--mute)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;color:var(--ink)}
+details[open] summary{margin-bottom:6px}
+pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
+.small{min-height:44px;padding:0 16px;font-size:15px}
 textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:64px;resize:vertical;width:100%}
 .btn.outline{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
 .btn.danger{background:transparent;border:1.5px solid var(--red);color:var(--red)}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.set{display:grid;grid-template-columns:7.5em 1fr;gap:8px;align-items:center}
+.set .lab{margin:0}
+@media (max-width:380px){.set{grid-template-columns:1fr;gap:4px}}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0}
+/* Coach: phase rows, then a tip card per tip with its picture under the words */
+#coachStat{font-weight:500}
 .phases{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.phases li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.phases li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2)}
 .phases li button:focus-visible{outline:3px solid var(--red)}
-.phases b{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.phases b{font:700 20px/1.1 var(--head)}
 .phases .meta{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
 .phases .why{grid-column:2/4;color:var(--mute);font-size:14px}
-.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
-.dot.green{background:#3fbf6f}.dot.yellow{background:#f2c230}.dot.red{background:#ff5a4e}.dot.gray{background:#8a90a8}
-.cues{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.cues li{border-left:4px solid #8a90a8;padding:2px 0 2px 10px}
-.cues li.red{border-color:#ff5a4e}.cues li.yellow{border-color:#f2c230}.cues li.green{border-color:#3fbf6f}
-.tip{all:unset;box-sizing:border-box;display:grid;gap:8px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tip:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:8px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none;vertical-align:-1px}
+.dot.green{background:var(--pg)}.dot.yellow{background:var(--py)}.dot.red{background:var(--pr)}.dot.gray{background:var(--pn)}
+.pkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:0}
+.pkey .dot{width:10px;height:10px;margin-right:5px}
+.cues{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.cues li{border:1px solid var(--line);border-left:5px solid var(--pn);border-radius:12px;background:var(--card2);overflow:hidden}
+.cues li.red{border-left-color:var(--pr)}.cues li.yellow{border-left-color:var(--py)}.cues li.green{border-left-color:var(--pg)}
+.tip{all:unset;box-sizing:border-box;display:grid;gap:10px;width:100%;min-height:44px;padding:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tip:focus-visible{outline:3px solid var(--red);outline-offset:-3px;border-radius:10px}
+.tip:active{background:rgba(127,127,127,.08)}
 .tip:disabled{cursor:default}
-.tv{display:block;width:100%;max-width:440px;aspect-ratio:1.6;border-radius:10px;overflow:hidden;background:#05071a}
+.ttext{font-weight:600;font-size:16px;line-height:1.4}
+.tv{display:block;width:100%;max-width:560px;aspect-ratio:1.4;border-radius:10px;overflow:hidden;background:#05071a}
 .tv canvas{display:block;width:100%;height:100%}
-.tnote{color:var(--mute);font-size:13px;line-height:1.45}
-.simv{position:relative;width:100%;max-width:560px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#05071a;touch-action:pan-y}
+.tnote{color:var(--mute);font-size:14px;line-height:1.45}
+/* simulation */
+.simv{position:relative;width:100%;max-width:560px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#090d21;touch-action:pan-y;justify-self:center}
 .simv canvas{display:block;width:100%;height:100%}
-.simph{position:absolute;left:10px;top:10px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:4px 10px;font:600 15px/1.4 Inter,sans-serif}
+.simph{position:absolute;left:8px;top:8px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:3px 9px;font:600 14px/1.4 var(--body)}
 .simtl{display:flex;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute)}
 .simtl span{white-space:nowrap;min-width:5ch;text-align:right}
-.simtl .tbtn{width:52px;height:52px;flex:none;background:var(--blue2);color:#fff}
+.simtl .tbtn{width:52px;height:52px;background:var(--blue2);color:#fff}
 .simtl .tbtn svg{width:24px;height:24px}
+/* history */
 .reps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.reps li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:var(--bg)}
+.reps li{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--card2)}
 .reps .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .reps .top b{font-weight:600}
 .reps .stat{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 .reps .note{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-.reps .row .chip{min-height:40px;font-size:14px}
+.reps .row .chip{min-height:44px;font-size:14px}
 .reps li.current{border-color:var(--blue2);box-shadow:0 0 0 1px var(--blue2)}
-.msg{font-weight:500}
-.msg.bad{color:var(--red)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0}
+dl div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+dt{color:var(--mute);font-size:13px}
+dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#summary{margin:0;font-variant-numeric:tabular-nums}
+.foot{padding:0 4px}
 </style>
 <section class="panel">
- <div class="pose">
-  <h2>Pose tracking</h2>
-  <p id="pStat">Loading the pose model…</p>
-  <div class="row">
-   <button class="chip" id="skel" aria-pressed="true">Skeleton</button>
-   <button class="chip" id="again" hidden>Finish tracking</button>
-   </div>
-  <p id="summary"></p>
-  <p class="key"><span><b style="background:#ff5a4e"></b>Your left side</span><span><b style="background:#72b8ff"></b>Your right side</span><span><b style="background:#fff;outline:1px solid var(--line)"></b>Centre</span><span><b style="background:#f2c230"></b>Filled-in frame (estimate)</span><span><b style="background:#ffd34d;opacity:.6"></b>Ghost (reference)</span></p>
-  <details><summary>Engine details</summary><pre id="diag"></pre><button class="chip small" id="copy">Copy details</button></details>
+ <div class="card" id="coachCard">
+  <h2>Coach</h2>
+  <p id="coachStat">Open or record a rep. The coach scores it once tracking finishes.</p>
+  <ul class="phases" id="phaseList"></ul>
+  <p class="pkey"><span><i class="dot green"></i>On track</span><span><i class="dot yellow"></i>Look at this</span><span><i class="dot red"></i>Fix first</span><span><i class="dot gray"></i>Not scored</span></p>
+  <h3>Tips</h3>
+  <ul class="cues" id="cueList"></ul>
+  <h3>Settings</h3>
+  <div class="set"><span class="lab">Throwing side</span><span class="seg"><button class="chip" data-side="right" aria-pressed="true">Right</button><button class="chip" data-side="left" aria-pressed="false">Left</button></span></div>
+  <div class="set"><span class="lab">Ghost timing</span><span class="seg"><button class="chip" data-timing="dtw" aria-pressed="true">Matched to you</button><button class="chip" data-timing="real" aria-pressed="false">Real time</button></span></div>
+  <div class="set"><label class="lab" for="refSel">Reference</label><select id="refSel" aria-label="Reference"></select></div>
+  <p class="hint" id="refInfo"></p>
+  <details><summary>How the coach measures</summary>
+   <p class="hint">Each rep is lined up with the reference using Dynamic Time Warping, so the comparison is pose against pose even if you are faster or slower. Kuzushi, Entry and Turn get a colour: green when the checks pass, joint angles are within 10° of the reference and the phase time is within 20%; yellow for 10–20° or 20–50%; red beyond that, when a check fails, or on a pause of more than 0.3 s. Kake is shown, not scored, because a solo rep has no uke’s weight. Distances are percentages of your standing height, measured heel to nose during the still start.</p>
+   <p class="hint" style="margin-top:6px">All thresholds are starting guesses from the plan and have not been tuned on real reps yet. Pose tracking from one phone is approximate, so read yellow as “look at this”, not a verdict. The built-in reference is a generated skeleton, so its timing is an estimate too.</p>
+   <p class="hint" style="margin-top:6px">The strip under the timeline shows the still start in blue, then Kuzushi, Entry, Turn and Kake in their colours.</p>
+   <button class="chip small" id="expRef">Export reference JSON</button>
+  </details>
  </div>
 
  <div class="card" id="saveCard" hidden>
@@ -212,47 +245,16 @@ textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1
   <p class="msg" id="saveMsg" role="status"></p>
  </div>
 
- <div class="card" id="coachCard">
-  <h2>Coach</h2>
-  <div class="row"><span class="lab">Throwing side</span><span class="seg"><button class="chip" data-side="right" aria-pressed="true">Right</button><button class="chip" data-side="left" aria-pressed="false">Left</button></span></div>
-  <div class="row"><span class="lab">Ghost</span><span class="seg"><button class="chip" data-ghost="off" aria-pressed="false">Off</button><button class="chip" data-ghost="beside" aria-pressed="true">Beside</button><button class="chip" data-ghost="over" aria-pressed="false">Over</button></span></div>
-  <div class="row"><span class="lab">Ghost timing</span><span class="seg"><button class="chip" data-timing="dtw" aria-pressed="true">Matched to you</button><button class="chip" data-timing="real" aria-pressed="false">Real time</button></span></div>
-  <div class="row"><label class="lab" for="refSel">Reference</label><select id="refSel" aria-label="Reference"></select></div>
-  <p class="hint" id="refInfo"></p>
-  <p id="coachStat">Open or record a rep. The coach scores it once tracking finishes.</p>
-  <ul class="phases" id="phaseList"></ul>
-  <ul class="cues" id="cueList"></ul>
-  <details><summary>How the coach measures</summary>
-   <p class="hint" style="margin-top:6px">Each rep is lined up with the reference using Dynamic Time Warping, so the comparison is pose against pose even if you are faster or slower. Kuzushi, Entry and Turn get a colour: green when the checks pass, joint angles are within 10° of the reference and the phase time is within 20%; yellow for 10–20° or 20–50%; red beyond that, when a check fails, or on a pause of more than 0.3 s. Kake is shown, not scored, because a solo rep has no uke’s weight. Distances are percentages of your standing height, measured heel to nose during the still start.</p>
-   <p class="hint" style="margin-top:6px">All thresholds are starting guesses from the plan and have not been tuned on real reps yet. Pose tracking from one phone is approximate, so read yellow as “look at this”, not a verdict. The built-in reference is a generated skeleton, so its timing is an estimate too.</p>
-   <p class="hint" style="margin-top:6px">The strip under the timeline shows the still start in blue, then Kuzushi, Entry, Turn and Kake in their colours.</p>
-   <button class="chip small" id="expRef">Export reference JSON</button>
-  </details>
- </div>
-
  <div class="card" id="simCard">
   <h2>Proper throw simulation</h2>
   <p class="hint" id="simInfo"></p>
-  <div class="simv"><canvas id="simCv" role="img" aria-label="A 3D body doing the reference O-goshi"></canvas><span class="simph" id="simPh" hidden></span></div>
+  <div class="simv"><canvas id="simCv" role="img" aria-label="A 3D judoka doing the reference O-goshi"></canvas><span class="simph" id="simPh" hidden></span></div>
   <div class="simtl"><button class="tbtn" id="simPlay" aria-label="Play the simulation" disabled><svg viewBox="0 0 24 24" id="simIcon"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="simScrub" min="0" max="0" value="0" step="1" aria-label="Simulation timeline" disabled><span id="simTime">0.00 s</span></div>
-  <div class="row"><span class="lab">Speed</span><span class="seg"><button class="chip" data-simrate="1" aria-pressed="false">1×</button><button class="chip" data-simrate="0.5" aria-pressed="true">½×</button><button class="chip" data-simrate="0.25" aria-pressed="false">¼×</button></span></div>
-  <div class="row"><span class="lab">Phase</span><span class="seg"><button class="chip" data-simph="Kuzushi" aria-pressed="false">Kuzushi</button><button class="chip" data-simph="Entry" aria-pressed="false">Entry</button><button class="chip" data-simph="Turn" aria-pressed="false">Turn</button><button class="chip" data-simph="Kake" aria-pressed="false">Kake</button></span></div>
-  <div class="row"><span class="lab">View</span><span class="seg"><button class="chip" data-simview="angle" aria-pressed="true">45°</button><button class="chip" data-simview="side" aria-pressed="false">Side</button><button class="chip" data-simview="front" aria-pressed="false">Front</button><button class="chip" data-simview="above" aria-pressed="false">Above</button></span></div>
+  <div class="set"><span class="lab">Speed</span><span class="seg"><button class="chip" data-simrate="1" aria-pressed="false">1×</button><button class="chip" data-simrate="0.5" aria-pressed="true">½×</button><button class="chip" data-simrate="0.25" aria-pressed="false">¼×</button></span></div>
+  <div class="set"><span class="lab">Phase</span><span class="seg"><button class="chip" data-simph="Kuzushi" aria-pressed="false">Kuzushi</button><button class="chip" data-simph="Entry" aria-pressed="false">Entry</button><button class="chip" data-simph="Turn" aria-pressed="false">Turn</button><button class="chip" data-simph="Kake" aria-pressed="false">Kake</button></span></div>
+  <div class="set"><span class="lab">View</span><span class="seg"><button class="chip" data-simview="angle" aria-pressed="true">45°</button><button class="chip" data-simview="side" aria-pressed="false">Side</button><button class="chip" data-simview="front" aria-pressed="false">Front</button><button class="chip" data-simview="above" aria-pressed="false">Above</button></span></div>
   <p class="hint" id="simNote">Drag sideways on the picture to walk around the body. Tap a phase to jump to its start.</p>
  </div>
- <div class="row"><span class="lab">Speed</span>
-  <button class="chip" data-rate="0.25" aria-pressed="false">¼×</button>
-  <button class="chip" data-rate="0.5" aria-pressed="false">½×</button>
-  <button class="chip" data-rate="1" aria-pressed="true">1×</button>
-  <span class="lab" style="margin-left:10px">Frame rate</span>
-  <select id="fps" aria-label="Frame rate"><option value="auto">Auto</option><option>24</option><option>25</option><option>30</option><option>60</option><option>120</option><option>240</option></select>
- </div>
- <dl>
-  <div><dt>Frame</dt><dd id="dFrame">–</dd></div>
-  <div><dt>Time</dt><dd id="dTime">–</dd></div>
-  <div><dt>Frame rate</dt><dd id="dFps">–</dd></div>
-  <div><dt>Size</dt><dd id="dSize">–</dd></div>
- </dl>
 
  <div class="card" id="histCard">
   <h2>History</h2>
@@ -261,11 +263,25 @@ textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1
   <p class="hint" id="storeInfo"></p>
   <p class="msg" id="histMsg" role="status"></p>
   <ul class="reps" id="repList"></ul>
-  <div id="refBlock" hidden><h3 style="margin:6px 0 0;font-size:16px">Imported references</h3><ul class="reps" id="refList"></ul></div>
+  <div id="refBlock" hidden><h3>Imported references</h3><ul class="reps" id="refList"></ul></div>
   <p class="hint">Safari can clear a website’s saved data after 7 days without a visit. Add the app to your Home Screen and export a backup now and then.</p>
  </div>
- <p class="hint" id="install" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
- <p class="hint">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
+
+ <div class="card" id="poseCard">
+  <h2>Tracking and display</h2>
+  <div class="row"><button class="chip" id="skel" aria-pressed="true">Skeleton</button><span class="lab">Frame rate</span><select id="fps" aria-label="Frame rate"><option value="auto">Auto</option><option>24</option><option>25</option><option>30</option><option>60</option><option>120</option><option>240</option></select></div>
+  <p id="summary"></p>
+  <p class="key"><span><b style="background:var(--meL)"></b>Your left side</span><span><b style="background:var(--meR)"></b>Your right side</span><span><b style="background:#fff;outline:1px solid var(--line)"></b>Centre</span><span><b style="background:var(--py)"></b>Filled-in frame (estimate)</span><span><b style="background:var(--gold)"></b>Ghost (reference)</span></p>
+  <dl>
+   <div><dt>Frame</dt><dd id="dFrame">–</dd></div>
+   <div><dt>Time</dt><dd id="dTime">–</dd></div>
+   <div><dt>Frame rate</dt><dd id="dFps">–</dd></div>
+   <div><dt>Size</dt><dd id="dSize">–</dd></div>
+  </dl>
+  <details><summary>Engine details</summary><pre id="diag"></pre><button class="chip small" id="copy">Copy details</button></details>
+ </div>
+ <p class="hint foot" id="install" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
+ <p class="hint foot">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
 </section>
 
 <script type="module" src="app.js"></script>
