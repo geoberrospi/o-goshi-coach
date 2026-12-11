@@ -1,0 +1,38 @@
+# Personal videos never go in this repo. Clips stay on the phone.
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.m4v
+*.webm
+*.avi
+*.mkv
+*.3gp
+*.hevc
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+videos/
+clips/
+recordings/
+
+# Engine and model files are fetched at deploy time, never committed.
+mediapipe/
+models/
+_site/
+*.task
+*.wasm
+*.tgz
+
+# Secrets and private notes
+.env
+.env.*
+*.pem
+*.key
+secrets*
+notes/
+private/
+.task-notes/
+.DS_Store
+node_modules/

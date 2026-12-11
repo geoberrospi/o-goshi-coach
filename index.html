@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1c2c78">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="O-Goshi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>O-Goshi Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm coaching tool, few words, big controls for a phone at the mat
+   IDEA: a judo-blue gi panel the clip sits in, like a review monitor at a dojo
+   PICTURE: the video itself, large, with a frame readout and a red timeline pointer
+   COLOUR and TYPE: judo blue dominant, white support, hinomaru red accent; Barlow Condensed + Inter
+   LAYOUT: one column, video first, transport row, then readouts */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f4,#0b0f22);--ink:light-dark(#12162b,#eef0f8);--mute:light-dark(#5b6074,#a3a9c2);--blue:#1c2c78;--blue2:light-dark(#24389a,#2a3fa8);--red:#e2382c;--line:light-dark(#d9dae2,#262c4a);--card:light-dark(#ffffff,#141a36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,label.btn{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:18px max(4vw,16px) 10px;max-width:960px;margin:auto}
+h1{font:700 clamp(32px,6vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+.step{color:var(--mute);font-size:14px;white-space:nowrap}
+</style>
+<header><h1>O-Goshi Coach</h1><span class="step">Step 2 · Pose tracking</span></header>
+
+<style>
+.stage{background:var(--blue);padding:16px max(4vw,16px) 20px}
+.wrap{max-width:960px;margin:auto}
+.screen{position:relative;background:#05071a;border-radius:12px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center}
+.screen.portrait{aspect-ratio:3/4;max-height:70vh;margin-inline:auto}
+video{width:100%;height:100%;object-fit:contain;display:block;background:#05071a}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;color:#e8ebff;padding:24px}
+.empty p{margin:0;color:#b9c1ea;max-width:34ch;font-size:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;font-weight:600;text-decoration:none}
+.primary{background:var(--red);color:#fff}
+.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.45);color:#fff}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.badge,.ptag{position:absolute;top:10px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:4px 10px;font:600 15px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.badge{left:10px}
+.ptag{right:10px;color:#c9cfee;font-size:14px}
+.ptag.miss{background:var(--red);color:#fff}
+.prog{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:10px;background:rgba(5,7,26,.82);color:#fff;border-radius:10px;padding:8px 10px;font-size:14px}
+.prog .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--red)}
+.prog span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prog button{min-height:36px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600;cursor:pointer}
+.tl{margin-top:14px;display:flex;align-items:center;gap:12px;color:#dfe4ff;font-size:14px;font-variant-numeric:tabular-nums}
+.tl span{white-space:nowrap;min-width:5.5ch}
+input[type=range]{flex:1;accent-color:var(--red);height:32px}
+.cov{margin:4px calc(5.5ch + 12px) 0;height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.08)}
+#cov{display:block;width:100%;height:100%}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05071a}
+.cambar{position:absolute;left:10px;right:10px;bottom:10px;display:grid;gap:8px;background:rgba(5,7,26,.82);color:#fff;border-radius:12px;padding:10px;font-size:14px}
+.cambar .row{justify-content:center}
+.chip.dark{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.chip.dark[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
+.countdown{position:absolute;inset:0;display:grid;place-items:center;font:700 min(30vw,160px)/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
+.countdown.rec{place-items:start end;padding:14px;font:600 16px/1.4 Inter,sans-serif}
+.countdown.rec span{background:var(--red);border-radius:8px;padding:4px 10px}
+.transport{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px}
+.tbtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tbtn:active{background:rgba(255,255,255,.24)}
+.tbtn.play{width:76px;height:76px;background:#fff;color:var(--blue)}
+.tbtn svg{width:28px;height:28px;fill:currentColor}
+.tbtn:disabled{opacity:.35}
+</style>
+<section class="stage">
+ <div class="wrap">
+  <div class="screen" id="screen">
+   <video id="v" playsinline muted preload="auto" hidden></video>
+   <video id="cam" playsinline muted autoplay hidden></video>
+   <canvas id="ov" aria-hidden="true"></canvas>
+   <div class="cambar" id="camBar" hidden>
+    <div class="row"><span>Length</span><button class="chip dark" data-len="5" aria-pressed="true">5 s</button><button class="chip dark" data-len="10" aria-pressed="false">10 s</button><button class="chip dark" data-len="15" aria-pressed="false">15 s</button></div>
+    <div class="row"><button class="btn primary" id="camRec">Start in 5 s</button><button class="btn ghost" id="camClose">Close camera</button></div>
+   </div>
+   <div class="countdown" id="camCount" hidden></div>
+   <div class="badge" id="badge" hidden>Frame 1</div>
+   <div class="ptag" id="ptag" hidden></div>
+   <div class="prog" id="prog" hidden><div class="bar"><i id="pbar"></i></div><span id="ptxt">Finding your pose</span><button id="pstop">Stop</button></div>
+   <div class="empty" id="empty">
+    <div class="row" style="justify-content:center"><label class="btn primary" for="file">Open a clip</label><button class="btn ghost" id="camOpen" hidden>Record with camera</button></div>
+    <p>Pick a rep you recorded in the Camera app. Stand still for 2 seconds at the start, whole body in frame.</p>
+   </div>
+   <input type="file" id="file" accept="video/*">
+  </div>
+  <div class="tl"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
+  <div class="cov" title="Tracked frames"><canvas id="cov" aria-hidden="true"></canvas></div>
+  <div class="transport">
+   <button class="tbtn" id="back" aria-label="Back one frame" disabled><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+   <button class="tbtn play" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+   <button class="tbtn" id="fwd" aria-label="Forward one frame" disabled><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+ </div>
+</section>
+
+<style>
+.panel{max-width:960px;margin:auto;padding:18px max(4vw,16px) 32px;display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lab{color:var(--mute);font-size:14px;margin-right:4px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--blue2);border-color:var(--blue2);color:#fff}
+select{min-height:44px;font-size:16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0}
+dl div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+dt{color:var(--mute);font-size:13px}
+dd{margin:0;font:600 20px/1.3 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.other{justify-self:start;background:var(--card);border:1.5px solid var(--line)}
+.hint{color:var(--mute);font-size:14px;margin:0}
+.pose{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+.pose h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0}
+#pStat{margin:0;font-weight:500}
+#pStat.bad{color:var(--red)}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0}
+.key b{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#summary{margin:0;font-variant-numeric:tabular-nums}
+details{font-size:14px;color:var(--mute)}
+summary{cursor:pointer;min-height:32px}
+pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
+.small{min-height:40px;padding:0 16px;font-size:14px}
+</style>
+<section class="panel">
+ <div class="pose">
+  <h2>Pose tracking</h2>
+  <p id="pStat">Loading the pose model…</p>
+  <div class="row">
+   <button class="chip" id="skel" aria-pressed="true">Skeleton</button>
+   <button class="chip" id="again" hidden>Finish tracking</button>
+   </div>
+  <p id="summary"></p>
+  <p class="key"><span><b style="background:#ff5a4e"></b>Your left side</span><span><b style="background:#72b8ff"></b>Your right side</span><span><b style="background:#fff;outline:1px solid var(--line)"></b>Centre</span></p>
+  <details><summary>Engine details</summary><pre id="diag"></pre><button class="chip small" id="copy">Copy details</button></details>
+ </div>
+ <div class="row"><span class="lab">Speed</span>
+  <button class="chip" data-rate="0.25" aria-pressed="false">¼×</button>
+  <button class="chip" data-rate="0.5" aria-pressed="false">½×</button>
+  <button class="chip" data-rate="1" aria-pressed="true">1×</button>
+  <span class="lab" style="margin-left:10px">Frame rate</span>
+  <select id="fps" aria-label="Frame rate"><option value="auto">Auto</option><option>24</option><option>25</option><option>30</option><option>60</option><option>120</option><option>240</option></select>
+ </div>
+ <dl>
+  <div><dt>Frame</dt><dd id="dFrame">–</dd></div>
+  <div><dt>Time</dt><dd id="dTime">–</dd></div>
+  <div><dt>Frame rate</dt><dd id="dFps">–</dd></div>
+  <div><dt>Size</dt><dd id="dSize">–</dd></div>
+ </dl>
+ <div class="row"><label class="btn other" for="file" id="another" hidden>Open another clip</label><button class="btn other" id="camOpen2" hidden>Record with camera</button><a class="btn other" id="save" hidden>Save recording to Files</a></div>
+ <p class="hint" id="install" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
+ <p class="hint">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
