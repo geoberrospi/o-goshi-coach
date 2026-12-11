@@ -36,3 +36,7 @@ private/
 .task-notes/
 .DS_Store
 node_modules/
+
+# Exported skeleton reps and history backups stay on your devices
+o-goshi-rep-*.json
+o-goshi-history-*.json

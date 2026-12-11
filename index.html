@@ -33,7 +33,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
 h1{font:700 clamp(32px,6vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
 .step{color:var(--mute);font-size:14px;white-space:nowrap}
 </style>
-<header><h1>O-Goshi Coach</h1><span class="step">Step 2 · Pose tracking</span></header>
+<header><h1>O-Goshi Coach</h1><span class="step">Eye · Ghost · Coach · History</span></header>
 
 <style>
 .stage{background:var(--blue);padding:16px max(4vw,16px) 20px}
@@ -61,7 +61,10 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .tl span{white-space:nowrap;min-width:5.5ch}
 input[type=range]{flex:1;accent-color:var(--red);height:32px}
 .cov{margin:4px calc(5.5ch + 12px) 0;height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.08)}
-#cov{display:block;width:100%;height:100%}
+#cov,#phs{display:block;width:100%;height:100%}
+.phs{margin:4px calc(5.5ch + 12px) 0;height:12px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.06)}
+.ptag.fill{background:#f2c230;color:#12162b}
+.ptag.swap{background:#72b8ff;color:#12162b}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05071a}
 .cambar{position:absolute;left:10px;right:10px;bottom:10px;display:grid;gap:8px;background:rgba(5,7,26,.82);color:#fff;border-radius:12px;padding:10px;font-size:14px}
 .cambar .row{justify-content:center}
@@ -99,6 +102,7 @@ input[type=range]{flex:1;accent-color:var(--red);height:32px}
   </div>
   <div class="tl"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
   <div class="cov" title="Tracked frames"><canvas id="cov" aria-hidden="true"></canvas></div>
+  <div class="phs" id="phsWrap" title="Phases" hidden><canvas id="phs" aria-hidden="true"></canvas></div>
   <div class="transport">
    <button class="tbtn" id="back" aria-label="Back one frame" disabled><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
    <button class="tbtn play" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
@@ -131,6 +135,34 @@ details{font-size:14px;color:var(--mute)}
 summary{cursor:pointer;min-height:32px}
 pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
 .small{min-height:40px;padding:0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+.card h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0}
+.card p{margin:0}
+textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:64px;resize:vertical;width:100%}
+.btn.outline{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.danger{background:transparent;border:1.5px solid var(--red);color:var(--red)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.phases{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.phases li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.phases li button:focus-visible{outline:3px solid var(--red)}
+.phases b{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.phases .meta{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+.phases .why{grid-column:2/4;color:var(--mute);font-size:14px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
+.dot.green{background:#3fbf6f}.dot.yellow{background:#f2c230}.dot.red{background:#ff5a4e}.dot.gray{background:#8a90a8}
+.cues{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.cues li{border-left:4px solid #8a90a8;padding:2px 0 2px 10px}
+.cues li.red{border-color:#ff5a4e}.cues li.yellow{border-color:#f2c230}.cues li.green{border-color:#3fbf6f}
+.reps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.reps li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:var(--bg)}
+.reps .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.reps .top b{font-weight:600}
+.reps .stat{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.reps .note{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reps .row .chip{min-height:40px;font-size:14px}
+.reps li.current{border-color:var(--blue2);box-shadow:0 0 0 1px var(--blue2)}
+.msg{font-weight:500}
+.msg.bad{color:var(--red)}
 </style>
 <section class="panel">
  <div class="pose">
@@ -141,8 +173,36 @@ pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
    <button class="chip" id="again" hidden>Finish tracking</button>
    </div>
   <p id="summary"></p>
-  <p class="key"><span><b style="background:#ff5a4e"></b>Your left side</span><span><b style="background:#72b8ff"></b>Your right side</span><span><b style="background:#fff;outline:1px solid var(--line)"></b>Centre</span></p>
+  <p class="key"><span><b style="background:#ff5a4e"></b>Your left side</span><span><b style="background:#72b8ff"></b>Your right side</span><span><b style="background:#fff;outline:1px solid var(--line)"></b>Centre</span><span><b style="background:#f2c230"></b>Filled-in frame (estimate)</span><span><b style="background:#ffd34d;opacity:.6"></b>Ghost (reference)</span></p>
   <details><summary>Engine details</summary><pre id="diag"></pre><button class="chip small" id="copy">Copy details</button></details>
+ </div>
+
+ <div class="card" id="saveCard" hidden>
+  <h2>Keep this rep?</h2>
+  <p id="saveInfo">Saves only the skeleton: 33 points per frame, timing, scores and your note. The video is not saved.</p>
+  <label for="note" class="lab">Note (optional)</label>
+  <textarea id="note" maxlength="2000" placeholder="How it felt, what you worked on"></textarea>
+  <div class="row"><button class="btn primary" id="doSave">Save skeleton, clear video</button><button class="btn outline" id="doDiscard">Clear video, don’t save</button></div>
+  <p class="hint">Clearing removes the video from this app only. A clip you opened from Photos stays in Photos, so delete it there if you don’t need it. A recording made in this app is gone once cleared, unless you saved it to Files.</p>
+  <p class="msg" id="saveMsg" role="status"></p>
+ </div>
+
+ <div class="card" id="coachCard">
+  <h2>Coach</h2>
+  <div class="row"><span class="lab">Throwing side</span><span class="seg"><button class="chip" data-side="right" aria-pressed="true">Right</button><button class="chip" data-side="left" aria-pressed="false">Left</button></span></div>
+  <div class="row"><span class="lab">Ghost</span><span class="seg"><button class="chip" data-ghost="off" aria-pressed="false">Off</button><button class="chip" data-ghost="beside" aria-pressed="true">Beside</button><button class="chip" data-ghost="over" aria-pressed="false">Over</button></span></div>
+  <div class="row"><span class="lab">Ghost timing</span><span class="seg"><button class="chip" data-timing="dtw" aria-pressed="true">Matched to you</button><button class="chip" data-timing="real" aria-pressed="false">Real time</button></span></div>
+  <div class="row"><label class="lab" for="refSel">Reference</label><select id="refSel" aria-label="Reference"></select></div>
+  <p class="hint" id="refInfo"></p>
+  <p id="coachStat">Open or record a rep. The coach scores it once tracking finishes.</p>
+  <ul class="phases" id="phaseList"></ul>
+  <ul class="cues" id="cueList"></ul>
+  <details><summary>How the coach measures</summary>
+   <p class="hint" style="margin-top:6px">Each rep is lined up with the reference using Dynamic Time Warping, so the comparison is pose against pose even if you are faster or slower. Kuzushi, Entry and Turn get a colour: green when the checks pass, joint angles are within 10° of the reference and the phase time is within 20%; yellow for 10–20° or 20–50%; red beyond that, when a check fails, or on a pause of more than 0.3 s. Kake is shown, not scored, because a solo rep has no uke’s weight. Distances are percentages of your standing height, measured heel to nose during the still start.</p>
+   <p class="hint" style="margin-top:6px">All thresholds are starting guesses from the plan and have not been tuned on real reps yet. Pose tracking from one phone is approximate, so read yellow as “look at this”, not a verdict. The built-in reference is a generated skeleton, so its timing is an estimate too.</p>
+   <p class="hint" style="margin-top:6px">The strip under the timeline shows the still start in blue, then Kuzushi, Entry, Turn and Kake in their colours.</p>
+   <button class="chip small" id="expRef">Export reference JSON</button>
+  </details>
  </div>
  <div class="row"><span class="lab">Speed</span>
   <button class="chip" data-rate="0.25" aria-pressed="false">¼×</button>
@@ -157,7 +217,18 @@ pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
   <div><dt>Frame rate</dt><dd id="dFps">–</dd></div>
   <div><dt>Size</dt><dd id="dSize">–</dd></div>
  </dl>
- <div class="row"><label class="btn other" for="file" id="another" hidden>Open another clip</label><button class="btn other" id="camOpen2" hidden>Record with camera</button><a class="btn other" id="save" hidden>Save recording to Files</a></div>
+
+ <div class="card" id="histCard">
+  <h2>History</h2>
+  <p class="hint">Saved reps are skeletons only, kept in this browser on this phone. Nothing is uploaded.</p>
+  <div class="row"><label class="btn outline small" for="imp">Import JSON</label><input type="file" id="imp" accept="application/json,.json"><button class="btn outline small" id="expAll">Export all</button><button class="btn outline small" id="persist">Keep history on this phone</button></div>
+  <p class="hint" id="storeInfo"></p>
+  <p class="msg" id="histMsg" role="status"></p>
+  <ul class="reps" id="repList"></ul>
+  <div id="refBlock" hidden><h3 style="margin:6px 0 0;font-size:16px">Imported references</h3><ul class="reps" id="refList"></ul></div>
+  <p class="hint">Safari can clear a website’s saved data after 7 days without a visit. Add the app to your Home Screen and export a backup now and then.</p>
+ </div>
+ <div class="row"><label class="btn other" for="file" id="another" hidden>Open another clip</label><button class="btn other" id="camOpen2" hidden>Record with camera</button><a class="btn other" id="save" hidden>Save recording to Files</a><button class="btn other" id="closeRep" hidden>Close saved rep</button></div>
  <p class="hint" id="install" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
  <p class="hint">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
 </section>

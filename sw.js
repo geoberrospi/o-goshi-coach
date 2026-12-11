@@ -1,19 +1,24 @@
 // Offline cache for O-Goshi Coach. Only this site's own files and its fonts are cached.
 // Clips and recordings are blob: URLs inside the page and never pass through here.
-const VERSION = 'ogc-v1';
-const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest',
+const VERSION = 'ogc-v2';
+// The pose engine and model live in their own cache, named for their versions, so app updates don't download them again.
+const ENGINE_CACHE = 'ogc-engine-1.2.3-4eaa5eb7';
+const SHELL = ['./', './index.html', './app.js', './coach.js', './reference.js', './store.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const ENGINE = ['./mediapipe/1.2.3/vision_bundle.mjs', './mediapipe/1.2.3/vision_wasm_internal.js',
   './mediapipe/1.2.3/vision_wasm_internal.wasm', './models/pose_landmarker_full-4eaa5eb7.task'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(async c => {
-    await c.addAll(SHELL);
-    await Promise.all(ENGINE.map(u => c.add(u).catch(() => {})));
-  }).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    await (await caches.open(VERSION)).addAll(SHELL);
+    const ec = await caches.open(ENGINE_CACHE);
+    // Reuse a copy an older version of the app already saved, otherwise download it.
+    await Promise.all(ENGINE.map(async u => { try { if (await ec.match(u)) return; const old = await caches.match(u); if (old) await ec.put(u, old); else await ec.add(u); } catch (_) {} }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== ENGINE_CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -21,7 +26,7 @@ async function cacheFirst(req) {
   const hit = await caches.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) (await caches.open(VERSION)).put(req, res.clone());
+  if (res.ok) (await caches.open(ENGINE_CACHE)).put(req, res.clone());
   return res;
 }
 async function networkFirst(req) {
