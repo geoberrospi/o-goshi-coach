@@ -5,8 +5,11 @@
 import { fillGaps, prepare, score, packFrame, unpackFrame, mirrorFrame, yawOf, rotY, validateSkeleton, FORMAT } from './coach.js';
 import { buildReference } from './reference.js';
 import * as store from './store.js';
+import { cueVisual, keyMs } from './visuals.js';
+import { drawTip } from './tipviz.js';
+import { mountSim } from './sim3d.js';
 
-const APP_VERSION = '0.3';
+const APP_VERSION = '0.4';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
 let fps = 30, auto = true, cur = 0, total = 1, url = null, pending = null, seeking = false, dragging = false;
@@ -48,11 +51,47 @@ const COL = ['#ffffff', '#ff5a4e', '#72b8ff'];
 const GHOST = '#ffd34d';
 const PH_COL = { green: '#3fbf6f', yellow: '#f2c230', red: '#ff5a4e', gray: '#8a90a8' };
 const side = i => i === 0 ? 0 : LEFT.has(i) ? 1 : 2;
-function sizeOv() { const r = screen.getBoundingClientRect(), d = devicePixelRatio || 1; ov.width = Math.round(r.width * d); ov.height = Math.round(r.height * d); }
-function fitRect(vw, vh) { const W = ov.width, H = ov.height, s = Math.min(W / vw, H / vh), dw = vw * s, dh = vh * s; return { s, ox: (W - dw) / 2, oy: (H - dh) / 2, dw, dh }; }
+function sizeOv() { const r = screen.getBoundingClientRect(), d = devicePixelRatio || 1; ov.width = Math.round(r.width * d); ov.height = Math.round(r.height * d); placeVideo(); }
+// What the screen shows, in the video's pixels. Normally the whole video; widened when the Ghost or your
+// skeleton reaches past its edges, and for a saved skeleton the skeleton itself, so nothing is cut off.
+let viewBox = null;
+function fitBox(box, vw, vh) {
+  const W = ov.width, H = ov.height, bw = box[2] - box[0], bh = box[3] - box[1], s = Math.min(W / bw, H / bh);
+  return { s, ox: (W - bw * s) / 2 - box[0] * s, oy: (H - bh * s) / 2 - box[1] * s, dw: vw * s, dh: vh * s };
+}
+function fitRect(vw, vh) { return fitBox(viewBox || [0, 0, vw, vh], vw, vh); }
+function computeView() {
+  viewBox = null;
+  const D = dims();
+  if (!D.w || !cache.length || analysing || live) { placeVideo(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (!Number.isFinite(x) || !Number.isFinite(y)) return; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (let f = 0; f < total; f++) {
+    const p = viewFrame(f); if (p) for (const q of p.p) if (q[3] >= 0.3) add(q[0] * D.w, q[1] * D.h);
+    if (skelOn) { const g = ghostAt(f); if (g) for (const q of g) add(q[0], q[1]); }
+  }
+  if (Number.isFinite(x0)) {
+    // keep a margin around the bodies, then never zoom out further than 1.5 times the video
+    const pad = 0.07 * Math.max(y1 - y0, x1 - x0);
+    x0 = Math.max(x0 - pad, -0.5 * D.w); x1 = Math.min(x1 + pad, 1.5 * D.w); y0 = Math.max(y0 - pad, -0.5 * D.h); y1 = Math.min(y1 + pad, 1.5 * D.h);
+    if (mode === 'video') viewBox = [Math.min(0, x0), Math.min(0, y0), Math.max(D.w, x1), Math.max(D.h, y1)];
+    else viewBox = [x0, y0, x1, y1];
+    if (mode === 'video' && viewBox[0] === 0 && viewBox[1] === 0 && viewBox[2] === D.w && viewBox[3] === D.h) viewBox = null;
+  }
+  placeVideo();
+}
+// The video element sits exactly under the skeleton drawing, at the same scale.
+let placed = '';
+function placeVideo() {
+  if (mode !== 'video' || !v.videoWidth || !ov.width) { if (placed) { v.removeAttribute('style'); placed = ''; } return; }
+  const X = fitRect(v.videoWidth, v.videoHeight), d = devicePixelRatio || 1;
+  const key = [X.ox / d, X.oy / d, X.dw / d, X.dh / d].map(n => n.toFixed(1)).join(',');
+  if (key === placed) return; placed = key;
+  Object.assign(v.style, { left: X.ox / d + 'px', top: X.oy / d + 'px', width: X.dw / d + 'px', height: X.dh / d + 'px' });
+}
 // pts: 33 x [x px, y px, visibility] in the video's pixel space
 function drawPose(pts, vw, vh, style = {}) {
-  const { s, ox, oy } = fitRect(vw, vh), d = devicePixelRatio || 1;
+  const { s, ox, oy } = style.fit || fitRect(vw, vh), d = devicePixelRatio || 1;
   const P = pts.map(q => [ox + q[0] * s, oy + q[1] * s, q[2]]);
   ctx.lineWidth = (style.width || 3) * d; ctx.lineCap = 'round';
   ctx.setLineDash(style.dash ? [7 * d, 6 * d] : []);
@@ -121,8 +160,31 @@ function summary() {
 }
 new ResizeObserver(() => { sizeOv(); draw(); drawCov(); drawPhases(); }).observe(screen);
 
+/* ---- what the video window shows: exactly one state at a time ----
+   empty: open a clip or record · camera: length, start, close · tracking: progress and Stop
+   replay: video, skeleton, Ghost and the controls under it · saved: a saved skeleton and its History actions */
+function uiState() { if (live) return 'camera'; if (analysing) return 'tracking'; if (mode === 'skel') return 'saved'; if (mode === 'video') return 'replay'; return 'empty'; }
+function applyState() {
+  const st = uiState(), replaying = st === 'replay' || st === 'saved';
+  screen.dataset.state = st;
+  $('empty').hidden = st !== 'empty';
+  $('camBar').hidden = st !== 'camera';
+  if (st !== 'camera') $('camCount').hidden = true;
+  $('prog').hidden = st !== 'tracking';
+  $('replayCtl').hidden = !replaying;
+  cam.hidden = st !== 'camera';
+  v.hidden = !(mode === 'video' && st !== 'camera' && v.getAttribute('src'));
+  $('badge').hidden = !(replaying || st === 'tracking');
+  if (!replaying) $('ptag').hidden = true;
+  $('closeClip').hidden = st !== 'replay';
+  $('save').hidden = !(st === 'replay' && $('save').getAttribute('href'));
+  $('closeRep').hidden = $('toHist').hidden = st !== 'saved';
+  $('acts').hidden = ![...$('acts').children].some(e => !e.hidden);
+}
+
 /* ---- clip player ---- */
 function show() {
+  applyState();
   const lab = mode === 'skel' ? 'Saved skeleton · ' : '';
   $('badge').textContent = lab + 'Frame ' + (cur + 1) + ' / ' + total;
   $('dFrame').textContent = (cur + 1) + ' / ' + total;
@@ -157,7 +219,7 @@ function detectFps() {
   });
 }
 function enable(on) { for (const id of ['back', 'play', 'fwd']) $(id).disabled = !on; scrub.disabled = !on; }
-function resetPose() { runId++; stopReq = false; cache = []; gaps = { filled: [], missing: [] }; $('prog').hidden = true; $('saveCard').hidden = true; clearCoach(); summary(); drawCov(); draw(); }
+function resetPose() { runId++; stopReq = false; cache = []; gaps = { filled: [], missing: [] }; $('saveCard').hidden = true; clearCoach(); computeView(); summary(); drawCov(); draw(); }
 function stopSkelPlay() { if (skelPlay) { cancelAnimationFrame(skelPlay.raf); skelPlay = null; setPlayIcon(false); } }
 function pausePlayback() { if (mode === 'skel') stopSkelPlay(); else v.pause(); }
 // Removes the video from the app: stops it, drops the in-memory file, hides the Files link.
@@ -170,19 +232,19 @@ function clearVideo() {
 }
 function emptyState() {
   mode = 'none'; rep = null; stopSkelPlay(); resetPose();
-  v.hidden = true; $('empty').hidden = false; $('badge').hidden = true; $('ptag').hidden = true;
-  enable(false); $('another').hidden = true; $('closeRep').hidden = true; screen.classList.remove('portrait');
+  $('emptyMsg').hidden = true;
+  enable(false); screen.classList.remove('portrait'); applyState();
   $('tcur').textContent = $('tdur').textContent = fmt(0); scrub.max = 0;
   for (const id of ['dFrame', 'dTime', 'dFps', 'dSize']) $(id).textContent = '–';
   $('fps').disabled = false;
   renderHistory();
 }
 function loadClip(blob) {
-  stopSkelPlay(); rep = null; mode = 'video'; $('closeRep').hidden = true;
+  stopSkelPlay(); rep = null; mode = 'video';
   if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
-  clipReady = false; resetPose(); $('fps').disabled = false;
-  enable(false); v.hidden = false; $('empty').hidden = true; $('badge').hidden = false; $('badge').textContent = 'Loading…';
-  v.src = url; v.load();
+  clipReady = false; v.src = url; resetPose(); $('fps').disabled = false;
+  enable(false); applyState(); $('badge').textContent = 'Loading…';
+  v.load();
   renderHistory();
 }
 file.addEventListener('change', () => {
@@ -208,10 +270,14 @@ v.addEventListener('loadedmetadata', async () => {
   cur = 0; setFps(30);
   if (auto) { const r = v.playbackRate; v.playbackRate = 1; const n = await detectFps(); v.playbackRate = r; setFps(n); }
   else setFps(fps);
-  seekFrame(0); enable(true); $('another').hidden = false;
+  seekFrame(0); enable(true);
   clipReady = true; sizeOv(); maybeAnalyse();
 });
-v.addEventListener('error', () => { if (mode !== 'video' || !v.getAttribute('src')) return; $('badge').textContent = 'This clip could not be opened'; $('empty').hidden = false; v.hidden = true; });
+v.addEventListener('error', () => {
+  if (mode !== 'video' || !v.getAttribute('src')) return;
+  clearVideo(); emptyState();
+  const m = $('emptyMsg'); m.textContent = 'That clip could not be opened. Try another one.'; m.hidden = false;
+});
 function track() {
   if (v.paused) return; cur = Math.min(total - 1, Math.floor(v.currentTime * fps)); show();
   if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback((n, m) => { cur = Math.min(total - 1, Math.floor(m.mediaTime * fps)); show(); track(); }); else requestAnimationFrame(track);
@@ -344,7 +410,7 @@ function maybeAnalyse() {
 async function analyse() {
   const my = ++runId; analysing = true; stopReq = false; v.pause(); enable(false); $('fps').disabled = true; $('again').hidden = true; $('saveCard').hidden = true;
   if (cache.length !== total) cache = new Array(total);
-  $('prog').hidden = false; progress(0);
+  viewBox = null; placeVideo(); applyState(); progress(0);
   let failed = null;
   try {
     for (let f = 0; f < total; f++) {
@@ -358,7 +424,7 @@ async function analyse() {
   } catch (e) { failed = e; log('Tracking stopped: ' + msg(e)); }
   analysing = false; $('fps').disabled = false;
   if (my !== runId) { maybeAnalyse(); return; }
-  $('prog').hidden = true;
+  applyState();
   const complete = cache.length === total && !cache.includes(undefined);
   if (complete) {
     // Fill short runs of missed frames (like one missed frame) and mark them as estimates.
@@ -366,13 +432,13 @@ async function analyse() {
     runCoach();
     offerSave();
   }
-  drawCov(); summary();
+  computeView(); drawCov(); summary();
   if (failed) pstat('Tracking stopped on an error. Open Engine details below.', true);
   enable(true); seekFrame(stopReq || failed ? cur : (coach.res && coach.res.ok ? coach.res.ph.onset : 0));
 }
 $('pstop').addEventListener('click', () => { stopReq = true; });
 $('again').addEventListener('click', () => maybeAnalyse());
-$('skel').addEventListener('click', () => { skelOn = !skelOn; $('skel').setAttribute('aria-pressed', skelOn); draw(); });
+$('skel').addEventListener('click', () => { skelOn = !skelOn; $('skel').setAttribute('aria-pressed', skelOn); computeView(); draw(); });
 $('copy').addEventListener('click', () => {
   if (!navigator.clipboard) return;
   navigator.clipboard.writeText(diag.join('\n')).then(() => { $('copy').textContent = 'Copied'; }, () => { $('copy').textContent = 'Copy not allowed here'; });
@@ -406,7 +472,7 @@ function runCoach() {
   const c = coach.user.cal, ys = [];
   if (c && c.ok) for (let f = c.start; f <= c.end; f++) { const x = coach.user.display[f]; if (x && x.w) ys.push(yawOf(x.w)); }
   coach.yawU0 = ys.length ? circMean(ys) : NaN;
-  renderCoach(); drawPhases(); summary(); draw();
+  computeView(); renderCoach(); drawPhases(); summary(); draw();
 }
 function nearestView(i) {
   for (let k = 0; k <= 12; k++) { for (const j of [i - k, i + k]) { const f = viewFrame(j); if (f) return f; } }
@@ -425,10 +491,11 @@ function ghostAt(i) {
   const hx = (u.p[23][0] + u.p[24][0]) / 2 * D.w, hy = (u.p[23][1] + u.p[24][1]) / 2 * D.h;
   const rel = rf.w.map(q => { const a = rotY(rotY(q, -coach.yawR0), coach.yawU0); return [a[0] * k, a[1] * k]; });
   if (settings.ghost !== 'beside') return rel.map(a => [hx + a[0], hy + a[1], 1]);
-  // Beside: put the Ghost in the wider free space next to you, shrinking it only if it would not fit in the frame.
+  // Beside: put the Ghost in the wider free space next to you. The window widens to show it (see computeView),
+  // up to half a frame past each edge, so it is shrunk only when even that is not enough room.
   let x0 = Infinity, x1 = -Infinity; for (const a of rel) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); }
-  const gw = Math.max(1, x1 - x0), gap = cal.H * 0.12, half = cal.H * 0.22;
-  const leftRoom = hx - half - gap, rightRoom = D.w - (hx + half + gap);
+  const gw = Math.max(1, x1 - x0), gap = cal.H * 0.12, half = cal.H * 0.22, extra = 0.45 * D.w;
+  const leftRoom = hx - half - gap + extra, rightRoom = D.w + extra - (hx + half + gap);
   const goLeft = leftRoom > rightRoom, room = Math.max(leftRoom, rightRoom);
   const sc = Math.max(0.45, Math.min(1, room / gw));
   const cx = goLeft ? hx - half - gap - x1 * sc : hx + half + gap - x0 * sc;
@@ -440,6 +507,7 @@ function renderCoach() {
   pl.replaceChildren(); cl.replaceChildren();
   const r = coach.ref || refs.get(settings.refId) || refs.get('builtin-parametric');
   $('refInfo').textContent = r.source ? (r.source.credit || '') + (r.source.license ? ' License: ' + r.source.license + '.' : '') + (r.source.note ? ' ' + r.source.note : '') : '';
+  clearTips(); renderSim();
   const res = coach.res;
   if (!res) { st.textContent = mode === 'none' ? 'Open or record a rep. The coach scores it once tracking finishes.' : 'The coach scores the rep once tracking finishes.'; return; }
   if (!res.ok) { st.textContent = 'The coach could not score this rep: ' + (res.reason || 'unknown reason') + ' Stand still for 2 seconds at the start, whole body in frame.'; return; }
@@ -459,7 +527,69 @@ function renderCoach() {
     li.append(b); pl.append(li);
   }
   if (!res.cues.length) { const li = document.createElement('li'); li.className = 'green'; li.textContent = 'No cues: every scored check passed against this reference.'; cl.append(li); }
-  for (const c of res.cues) { const li = document.createElement('li'); li.className = c.color; li.textContent = c.text; cl.append(li); }
+  for (const c of res.cues) cl.append(tipItem(c, res));
+  kickTips();
+}
+
+/* ---- tip pictures: a small looping window under each tip, cropped to the body part ---- */
+const tipViz = { items: [], raf: 0, last: 0 };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const tipIO = new IntersectionObserver(es => {
+  for (const e of es) { const it = e.target._tip; if (!it) continue; it.vis = e.isIntersecting; if (it.vis) { it.t0 = performance.now(); paintTip(it, reduceMotion.matches ? keyMs(it.spec, it.fps) : 0); } }
+  kickTips();
+}, { rootMargin: '60px' });
+function clearTips() { for (const it of tipViz.items) tipIO.unobserve(it.cv); tipViz.items = []; }
+function paintTip(it, ms) {
+  const r = it.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+  if (it.cv.width !== w || it.cv.height !== h) { it.cv.width = w; it.cv.height = h; }
+  try { drawTip(it.c, w, h, it.spec, ms, it.fps, d); } catch (e) { log('Tip picture failed: ' + msg(e)); it.vis = false; }
+}
+function tipLoop(now) {
+  tipViz.raf = 0;
+  const vis = tipViz.items.filter(i => i.vis); if (!vis.length || reduceMotion.matches) return;
+  if (now - tipViz.last > 32) { tipViz.last = now; for (const it of vis) paintTip(it, now - it.t0); } // about 30 pictures a second is plenty
+  tipViz.raf = requestAnimationFrame(tipLoop);
+}
+function kickTips() { if (!tipViz.raf && !reduceMotion.matches && tipViz.items.some(i => i.vis)) tipViz.raf = requestAnimationFrame(tipLoop); }
+reduceMotion.addEventListener && reduceMotion.addEventListener('change', () => { for (const it of tipViz.items) if (it.vis) paintTip(it, reduceMotion.matches ? keyMs(it.spec, it.fps) : 0); kickTips(); });
+function tipItem(c, res) {
+  const li = document.createElement('li'); li.className = c.color;
+  let spec = null;
+  try { spec = cueVisual(c, { user: coach.user, res, refDisp: coach.refDisp, yawU0: coach.yawU0, yawR0: coach.yawR0, HwR: coach.HwR }); } catch (e) { log('Tip picture failed: ' + msg(e)); }
+  const ph = res.phases.find(p => p.key === c.phase);
+  const jump = spec && Number.isFinite(spec.jump) ? spec.jump : Number.isFinite(c.at) ? c.at : ph ? ph.from : null;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tip';
+  const t = document.createElement('span'); t.className = 'ttext'; t.textContent = c.text; b.append(t);
+  if (spec && spec.view !== 'none') {
+    const box = document.createElement('span'); box.className = 'tv'; const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+    box.append(cv); b.append(box);
+    const it = { cv, c: cv.getContext('2d'), spec, fps: coach.user.fps, vis: false, t0: 0 }; cv._tip = it; tipViz.items.push(it); tipIO.observe(cv);
+  }
+  const n = document.createElement('span'); n.className = 'tnote';
+  n.textContent = (spec ? (spec.view === 'none' ? 'No picture: ' + spec.why : spec.note) : 'No picture for this tip.') + (jump !== null ? ' Tap to see this moment in your replay.' : '');
+  b.append(n);
+  if (jump !== null) b.addEventListener('click', () => {
+    if (live || analysing || mode === 'none') return;
+    pausePlayback(); seekFrame(jump); $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  else b.disabled = true;
+  li.append(b);
+  return li;
+}
+
+/* ---- Proper throw simulation: the reference on a 3D body ---- */
+const sim = mountSim({ canvas: $('simCv'), play: $('simPlay'), playIcon: $('simIcon'), scrub: $('simScrub'), time: $('simTime'), phase: $('simPh'), note: $('simNote'),
+  speed: [...document.querySelectorAll('[data-simrate]')], phases: [...document.querySelectorAll('[data-simph]')], views: [...document.querySelectorAll('[data-simview]')] });
+let simKey = '';
+function renderSim() {
+  prepRef();
+  const r = coach.ref, key = (r.id || '') + '|' + (r.createdAt || '') + '|' + settings.side;
+  if (key === simKey) return; simKey = key;
+  const ok = !!(coach.refPrep && coach.refPrep.ok), left = settings.side === 'left';
+  const shown = sim.load(coach.refDisp, r.fps, ok ? coach.refPrep.ph : null, ok ? coach.refPrep.cal.start : 0, left);
+  $('simInfo').textContent = shown ? (r.name || 'The reference') + ' on a simple 3D body, moved only by the reference’s landmarks. ' +
+    (left ? 'Mirrored for a left-handed throw. ' : '') + (r.builtin ? 'The built-in reference is generated from keyframes, not a recording of a person, so read it as a textbook shape. ' : '') +
+    'It is a solo rep: uke is only marked as a gold ring on the mat.' + (ok ? '' : ' The phases could not be found in this reference, so the phase buttons are off.') : '';
 }
 function renderRefSelect() {
   const sel = $('refSel'); sel.replaceChildren();
@@ -469,8 +599,8 @@ function renderRefSelect() {
 }
 function pressGroup(attr, val) { for (const b of document.querySelectorAll('[data-' + attr + ']')) b.setAttribute('aria-pressed', b.dataset[attr] === val); }
 for (const b of document.querySelectorAll('[data-side]')) b.addEventListener('click', () => { settings.side = b.dataset.side; saveSettings(); pressGroup('side', settings.side); coach.refPrep = null; runCoach(); });
-for (const b of document.querySelectorAll('[data-ghost]')) b.addEventListener('click', () => { settings.ghost = b.dataset.ghost; saveSettings(); pressGroup('ghost', settings.ghost); draw(); });
-for (const b of document.querySelectorAll('[data-timing]')) b.addEventListener('click', () => { settings.timing = b.dataset.timing; saveSettings(); pressGroup('timing', settings.timing); draw(); });
+for (const b of document.querySelectorAll('[data-ghost]')) b.addEventListener('click', () => { settings.ghost = b.dataset.ghost; saveSettings(); pressGroup('ghost', settings.ghost); computeView(); draw(); });
+for (const b of document.querySelectorAll('[data-timing]')) b.addEventListener('click', () => { settings.timing = b.dataset.timing; saveSettings(); pressGroup('timing', settings.timing); computeView(); draw(); });
 $('refSel').addEventListener('change', e => { settings.refId = e.target.value; saveSettings(); coach.refPrep = null; runCoach(); renderCoach(); });
 pressGroup('side', settings.side); pressGroup('ghost', settings.ghost); pressGroup('timing', settings.timing);
 function download(obj, name) {
@@ -530,22 +660,27 @@ $('doDiscard').addEventListener('click', () => { $('note').value = ''; clearVide
 /* ---- skeleton replay (no video) ---- */
 function openRep(full) {
   if (live) closeCamera();
-  stopSkelPlay(); runId++; analysing = false; $('prog').hidden = true;
+  stopSkelPlay(); runId++; analysing = false;
   if (mode === 'video') clearVideo();
   mode = 'skel'; rep = full;
   fps = full.fps; total = full.frames.length; cache = full.frames.map(unpackFrame);
   gaps = { filled: [], missing: [] }; cache.forEach((x, f) => { if (x && x.interp) gaps.filled.push(f); else if (x === null) gaps.missing.push(f); });
-  v.hidden = true; $('empty').hidden = true; $('badge').hidden = false; $('saveCard').hidden = true;
+  $('saveCard').hidden = true; applyState();
   screen.classList.toggle('portrait', full.video.height > full.video.width);
   scrub.max = total - 1; $('tdur').textContent = fmt(total / fps);
   $('dFps').textContent = fps + ' fps (saved)'; $('dSize').textContent = full.video.width + '×' + full.video.height;
-  $('fps').disabled = true; $('another').hidden = false; $('closeRep').hidden = false;
+  $('fps').disabled = true;
   if (full.kind === 'rep' && full.handed && full.handed !== settings.side) { settings.side = full.handed; saveSettings(); pressGroup('side', settings.side); coach.refPrep = null; }
   sizeOv(); enable(true); runCoach(); drawCov(); summary();
   seekFrame(coach.res && coach.res.ok ? coach.res.ph.onset : 0);
   renderHistory();
 }
 $('closeRep').addEventListener('click', () => emptyState());
+$('toHist').addEventListener('click', () => $('histCard').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+$('closeClip').addEventListener('click', () => {
+  if (!$('saveCard').hidden && !confirm('Close this clip without saving its skeleton?')) return;
+  $('note').value = ''; clearVideo(); emptyState();
+});
 
 /* ---- History ---- */
 const fmtDate = iso => { try { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (_) { return iso; } };
@@ -635,7 +770,7 @@ async function loadSavedRefs() {
 const cam = $('cam');
 let recLen = 5;
 const camOk = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-$('camOpen').hidden = $('camOpen2').hidden = !camOk;
+$('camOpen').hidden = !camOk;
 for (const c of document.querySelectorAll('.chip[data-len]')) c.addEventListener('click', () => {
   recLen = +c.dataset.len; for (const o of document.querySelectorAll('.chip[data-len]')) o.setAttribute('aria-pressed', o === c);
 });
@@ -651,8 +786,7 @@ async function openCamera() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
   } catch (e) { log('Camera refused: ' + msg(e)); pstat('The camera could not open. Allow camera access for this site in Safari settings.', true); return; }
   live = { stream, timer: 0, rec: null, busy: false, loop: true };
-  cam.srcObject = stream; cam.hidden = false; v.hidden = true; $('empty').hidden = true; $('badge').hidden = true; $('ptag').hidden = true;
-  $('camBar').hidden = false; $('camRec').disabled = false; enable(false);
+  cam.srcObject = stream; $('camRec').disabled = false; $('camBar').removeAttribute('aria-busy'); enable(false); applyState();
   await cam.play().catch(() => {});
   sizeOv(); liveLoop();
 }
@@ -663,7 +797,7 @@ function liveLoop() {
     live.busy = true;
     detect(cam).then(p => {
       ctx.clearRect(0, 0, ov.width, ov.height);
-      if (p && live) drawPose(toPx(p, { w: cam.videoWidth, h: cam.videoHeight }), cam.videoWidth, cam.videoHeight);
+      if (p && live) drawPose(toPx(p, { w: cam.videoWidth, h: cam.videoHeight }), cam.videoWidth, cam.videoHeight, { fit: fitBox([0, 0, cam.videoWidth, cam.videoHeight], cam.videoWidth, cam.videoHeight) });
     }).catch(() => {}).finally(() => { if (live) live.busy = false; });
   } else if (!skelOn) ctx.clearRect(0, 0, ov.width, ov.height);
   next();
@@ -673,16 +807,16 @@ function closeCamera() {
   clearInterval(live.timer); live.loop = false;
   if (live.rec && live.rec.state !== 'inactive') { live.discard = true; live.rec.stop(); }
   for (const t of live.stream.getTracks()) t.stop();
-  live = null; cam.srcObject = null; cam.hidden = true; $('camBar').hidden = true; $('camCount').hidden = true;
+  live = null; cam.srcObject = null;
   ctx.clearRect(0, 0, ov.width, ov.height);
-  if (mode === 'video' && v.getAttribute('src')) { v.hidden = false; $('badge').hidden = false; enable(clipReady); draw(); }
-  else if (mode === 'skel') { $('badge').hidden = false; enable(true); draw(); }
-  else if (!isRecording) { $('empty').hidden = false; }
+  applyState();
+  if (mode === 'video' && v.getAttribute('src')) { enable(clipReady); draw(); }
+  else if (mode === 'skel') { enable(true); draw(); }
 }
 function startRecording() {
   if (!live || live.rec) return;
   const L = live, cd = $('camCount');
-  $('camRec').disabled = true;
+  $('camRec').disabled = true; $('camBar').setAttribute('aria-busy', 'true');
   let n = 5; cd.hidden = false; cd.className = 'countdown'; cd.textContent = n;
   L.timer = setInterval(() => {
     n--;
@@ -691,7 +825,7 @@ function startRecording() {
     const type = pickType(), chunks = [];
     let rec;
     try { rec = type ? new MediaRecorder(L.stream, { mimeType: type, videoBitsPerSecond: 6e6 }) : new MediaRecorder(L.stream); }
-    catch (e) { log('Recorder failed: ' + msg(e)); cd.hidden = true; $('camRec').disabled = false; return; }
+    catch (e) { log('Recorder failed: ' + msg(e)); cd.hidden = true; $('camRec').disabled = false; $('camBar').removeAttribute('aria-busy'); return; }
     L.rec = rec;
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = () => {
@@ -703,7 +837,7 @@ function startRecording() {
       const save = $('save');
       loadClip(blob);
       save.href = url; save.download = 'o-goshi-rep-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.' + ext;
-      save.hidden = false;
+      applyState();
     };
     rec.start(250);
     let left = recLen; cd.className = 'countdown rec'; cd.innerHTML = '<span></span>'; cd.firstChild.textContent = 'Recording · ' + left + ' s';
@@ -715,7 +849,6 @@ function startRecording() {
   }, 1000);
 }
 $('camOpen').addEventListener('click', openCamera);
-$('camOpen2').addEventListener('click', openCamera);
 $('camClose').addEventListener('click', closeCamera);
 $('camRec').addEventListener('click', startRecording);
 for (const c of document.querySelectorAll('.chip[data-len]')) c.addEventListener('click', () => { $('camRec').textContent = 'Start in 5 s'; });
@@ -725,5 +858,6 @@ const standalone = navigator.standalone || matchMedia('(display-mode: standalone
 $('install').hidden = standalone;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => log('Offline cache on')).catch(e => log('Offline cache failed: ' + msg(e)));
 
-renderRefSelect(); renderCoach(); renderHistory(); loadSavedRefs();
+log('O-Goshi Coach ' + APP_VERSION);
+applyState(); renderRefSelect(); renderCoach(); renderHistory(); loadSavedRefs();
 init();

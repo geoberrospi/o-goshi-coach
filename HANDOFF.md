@@ -1,66 +1,85 @@
-# Handoff: O-Goshi Coach update (skeleton saving, History, Ghost, Coach)
+# Handoff: O-Goshi Coach 0.4 (tip pictures, throw simulation, phone layout)
 
 Publish this folder to the existing public repo `geoberrospi/o-goshi-coach`, branch `main`. The existing workflow deploys it to GitHub Pages. No settings change is needed.
 
+## Message for Jarvis
+
+Please replace the contents of `geoberrospi/o-goshi-coach` on `main` with this folder (same layout as before, 7 new files, 8 changed, nothing removed), commit with the message "O-Goshi Coach 0.4: tip pictures, throw simulation, phone layout", push, and check that the "Deploy to GitHub Pages" run in the Actions tab finishes green. Do not add any other file: no videos, exported JSON, `mediapipe/` or `models/` folders, tokens or notes. Report the run result and the commit link.
+
 ## Files to commit
 
-Added (4):
-- `coach.js`: gap filling, left/right swap fix, calibration, phases, DTW alignment, scoring and cues, compact skeleton format and import checks.
-- `reference.js`: the built-in parametric O-goshi reference (generated from keyframes; not a recording of anyone).
-- `store.js`: saved skeletons in the browser's IndexedDB.
-- `tests/coach.test.mjs`: 12 tests on synthetic reps. Run `node --test tests/coach.test.mjs`.
+Added (7):
+- `visuals.js`: chooses the picture for each coach tip: which body part to crop to, which frames to loop, the arrow, line or ring that shows the fix, and when to say no picture can be drawn honestly. No browser code, so it is tested in Node.
+- `tipviz.js`: draws those pictures on a small canvas under each tip (your skeleton, the gold reference, arrows, labels).
+- `mannequin.js`: turns the reference's 3D landmarks into a moving body: rebuilds the step forward (the landmarks are centred on the hips), stands it on the floor, phase names, body-part sizes.
+- `sim3d.js`: the "Proper throw simulation" player. Plain WebGL 1, written for this app, with a flat 2D canvas drawing if WebGL is not available.
+- `tests/visuals.test.mjs` (10 tests): cue-to-picture mapping, crop selection, left-handed mirroring, "no honest picture" cases.
+- `tests/sim.test.mjs` (6 tests): simulation motion, phases, mirror and camera framing.
+- `tests/layout.test.mjs` (4 tests): controls sit under the video, `[hidden]` always hides, safe-area, and every app file is in `sw.js` and the deploy workflow.
 
-Changed (7):
-- `index.html`: Save card, Coach card, History card, phase strip, new legend entries and styles.
-- `app.js`: wires gap filling, saving, History, Ghost and Coach into the page. Clip player, pose tracking, live camera and offline install are kept.
-- `sw.js`: cache version `ogc-v2`; caches the three new files; the engine and model move to their own cache so app updates don't download them again.
-- `.github/workflows/pages.yml`: the Assemble step also copies `coach.js reference.js store.js`.
-- `.gitignore`: also blocks exported `o-goshi-rep-*.json` and `o-goshi-history-*.json`.
-- `README.md`: privacy, how the coach works, tests, build order.
+Changed (8):
+- `index.html`: tip and simulation styles and the simulation card; the camera and tracking controls moved from over the video to under it; replay controls grouped so they only show during replay; buttons under the video for each state; `[hidden]` always hides (this was the cause of the overlapping buttons); room for the iPhone status bar (`viewport-fit=cover` and safe-area padding); smaller title and no subtitle on narrow phones.
+- `app.js` (version 0.4): one-state-at-a-time video window (Empty, Camera, Tracking, Replay, Saved); fits the whole skeleton and Ghost inside the window, moving the video with it; Ghost Beside keeps its real size where the window can widen; a picture under each tip, tap to jump the replay there; the simulation card. Clip player, pose tracking, live camera, saving, History, Ghost and Coach are kept.
+- `coach.js`: each cue now also carries what it is about and the frame it happened on (used for the pictures and the jump). Fixed: with Throwing side Left, cues named the wrong side of the body ("left hand" for the right hand). Scores are unchanged.
+- `reference.js`: a test-only option to make reps with a known mistake. The built-in reference itself is unchanged.
+- `sw.js`: cache version `ogc-v3`; caches the four new app files.
+- `.github/workflows/pages.yml`: the Assemble step also copies `visuals.js tipviz.js mannequin.js sim3d.js`.
+- `README.md`: tip pictures, simulation, tests.
 - `HANDOFF.md`: this file.
 
-Unchanged: `manifest.webmanifest`, `icons/` (3 PNGs), `scripts/fetch-mediapipe.sh`.
+Unchanged: `.gitignore`, `manifest.webmanifest`, `icons/` (3 PNGs), `scripts/fetch-mediapipe.sh`, `store.js`, `tests/coach.test.mjs`.
 
-Commit nothing else: no videos, no exported JSON, no `mediapipe/` or `models/` folders, no tokens, no notes. This zip holds no binary files other than the 3 existing icons.
+No third-party code, library, model or asset was added. The 3D body is built from rounded shapes in code and drawn with the browser's own WebGL. Nothing new is fetched from another site, so it works offline like the rest of the app. This zip holds no binary files other than the 3 existing icons.
 
-After pushing, check that the "Deploy to GitHub Pages" run in the Actions tab finishes green, then report the result.
+Run the tests with `node --test tests/coach.test.mjs tests/visuals.test.mjs tests/sim.test.mjs tests/layout.test.mjs` (Node 20 or newer, no packages). All 32 pass here.
+
+## What was tested here, and what was not
+
+Tested here (Node 22, no real browser):
+- All 32 unit tests pass: 12 existing scoring tests plus 20 new ones for tip-to-picture mapping, crop selection, left-handed mirroring, "can't draw honestly" cases, the simulation's motion, phases, mirror and camera, and the page layout.
+- Tip pictures for every tip kind were drawn on a stand-in canvas and checked as images, right- and left-handed.
+- The mannequin's shapes were checked by running the vertex maths in JavaScript and painting the result, and the 2D fallback was drawn at all views.
+- The page was loaded in jsdom (a simulated browser): Empty, Camera, Replay and Saved states each show only their own controls; tips get pictures and jump the replay; the simulation plays, scrubs, jumps to phases and mirrors for Left.
+
+Not tested: real iPhone Safari, real WebGL shader compiling on a GPU, touch dragging, smoothness, the Tracking state with the real pose model, and Safari's layout at real phone widths. The checklists below cover these.
 
 ## iPhone Safari test checklist
 
-Before you start: open https://geoberrospi.github.io/o-goshi-coach/ in Safari while online and wait for "Pose model ready." If an old version shows (header without "Ghost · Coach · History"), close the tab or Home Screen app fully and open it again.
+Before you start: open https://geoberrospi.github.io/o-goshi-coach/ in Safari while online and wait for "Pose model ready." The new version has a "Proper throw simulation" card under Coach. If it is missing, close the tab or Home Screen app fully and open it again. Engine details (bottom of Pose tracking) starts with "O-Goshi Coach 0.4".
 
-Save and discard
-1. Open a 5 s rep from Photos (stand still for 2 s first, whole body in frame). Wait for tracking to reach 100 %.
-2. The Save card appears with a size estimate. Type a short note, tap **Save skeleton, clear video**.
-3. Expected: the video disappears, the badge reads "Saved skeleton · Frame …", the skeleton replays on a dark frame, and History shows the rep with date, size, frame count and your note.
-4. Open another clip, let it track, tap **Clear video, don’t save**. Expected: back to the empty screen, "Video cleared. Nothing was saved.", History unchanged.
-5. In Photos, the original clips are still there (the app never deletes them).
+Tip pictures
+1. Track a 5 s rep. Under each tip in Coach there is a small dark window that loops a few seconds around that moment, at half speed, with a short pause marked "Key moment".
+2. Each window is zoomed to the body part the tip names: pulling hand and shoulder, hips, feet, trunk, or one joint for angle tips. You are in red and blue, the reference in gold, and an arrow or line shows the fix (hand up, hips down, step this foot first, and so on).
+3. Turn, hip-arm and feet tips are drawn from above. Timing tips show two time bars instead of a body.
+4. Tap a tip or its window: the replay pauses, jumps to that moment, and scrolls up to the video.
+5. A tip whose body part was not seen clearly says "No picture: …" with the reason instead of a window.
+6. Set Throwing side to Left on a left-handed rep: the tips and pictures name and show the other side.
+7. With Settings → Accessibility → Motion → Reduce Motion on, the windows show the key moment still.
 
-Filled-in frames
-6. On a clip with one missed frame (like frame 396), the summary says "Filled in frame 396 …". Step to it: the skeleton is dashed, the tag reads "Filled in · estimate", and the coverage strip has an amber mark there.
-7. A gap longer than about 0.1 s stays red and is not filled.
+Proper throw simulation
+8. The card shows a white-gi body on a blue mat, playing the reference O-goshi at ½× with the phase name in the corner.
+9. Play and pause work; dragging the timeline scrubs; 1×, ½× and ¼× change speed; Kuzushi, Entry, Turn and Kake jump to each phase's start.
+10. 45°, Side, Front and Above change the view; dragging sideways on the picture walks around the body, while dragging up or down still scrolls the page.
+11. Set Throwing side to Left: the body throws the other way and the view moves to the front-right.
+12. Playback looks smooth and the phone does not get hot after a minute. Scrolling the card off screen stops the animation.
+13. In airplane mode, from the Home Screen app, the simulation still plays.
 
-History
-8. **Replay** plays and steps the saved rep with no video (play, hold-step arrows, scrubber).
-9. **Edit note** changes the note. **Delete** asks first, then removes the rep.
-10. **Export** saves one rep as a JSON file; **Export all** saves a history backup. Save them to Files.
-11. **Import JSON** each file back. Expected: "Imported 1 rep." and the rep reappears.
-12. The line under the buttons shows the total size of saved reps; each rep shows its own size (about 200 KB for 5 s).
-13. Tap **Keep history on this phone** and note the message.
+Layout and fit
+14. Run the screenshot checklist below at portrait width on your phone. Check no text or button overlaps another in any state.
+15. In Replay, the whole skeleton and Ghost are inside the window with a little space around them, including the feet. With Ghost Beside, the Ghost is about your height; the video may sit smaller in the window to make room for it.
+16. A saved skeleton is zoomed to fill the window, with the original camera frame drawn as a faint outline.
 
-Ghost
-14. With Ghost on **Beside**, a gold skeleton stands next to you, about your height, facing the same way you faced at the start.
-15. Switch to **Over**: the Ghost sits on your hips. Step through Entry and Turn: with "Matched to you" the Ghost's step and turn line up with yours; with "Real time" it runs at its own pace from your first movement.
-16. If you throw left-handed, set **Throwing side** to Left: the Ghost mirrors.
+Kept from before (quick check)
+17. Save skeleton, clear video; Clear video, don't save; History Replay, Edit note, Export, Import and Delete; Ghost Off, Beside, Over; Matched to you and Real time; live camera recording and Save recording to Files.
 
-Coach
-17. The phase strip under the timeline shows Kuzushi, Entry and Turn in green, yellow or red, and Kake in gray.
-18. The phase list shows each phase's time, the reference time, which checks passed (✓) or failed (✗), and the biggest angle gap rounded to 5°. Tapping a phase jumps to its first frame.
-19. Cues name a body part and a measured number (hip drop as % of height, knee or elbow angle in 5° steps, timing in seconds). Check that each cue matches what you see on the skeleton at that phase.
-20. A rep that never stands still at the start shows a note that height and hip level are estimates.
+## Screenshot checklist (iPhone, portrait)
 
-Still working
-21. Live camera: **Record with camera**, record 5 s, then tracking, Coach and the Save card follow as for a clip.
-22. Offline: after one online visit, add to Home Screen, open it once, then turn on airplane mode. The app opens, tracks a clip, saves, and History replays.
+Take one screenshot in each state. In each, only the listed items should be in or under the video window.
 
-If anything fails, open **Engine details** under Pose tracking, tap **Copy details**, and include the text with the step number.
+1. Empty (first open, or after Close clip): "Open a clip" and "Record with camera" over the dark window, plus the short instruction. Nothing under the window.
+2. Camera setup (Record with camera): the live camera and skeleton in the window; under it only Length 5 s, 10 s, 15 s and "Start in 5 s", "Close camera". During the countdown and recording, only the big number or "Recording · N s" is on the video.
+3. Tracking (right after a clip opens): the video with the skeleton and the frame badge; under it only the progress bar, "Finding your pose · N %" and Stop.
+4. Replay and coach (tracking done): video, skeleton and Ghost, the frame badge, and the tag for filled-in frames; under it the timeline, tracking strip, phase strip, play and step buttons, then "Close clip" (and "Save recording to Files" for a camera recording). No upload, camera, length or start controls anywhere on the video.
+5. Saved skeleton (after Save, or History → Replay): the skeleton and Ghost on a dark window with "Saved skeleton · Frame N" badge; under it the timeline and play controls, then "Close saved rep" and "History".
+
+Also screenshot the top of the page in each: the title should sit below the status bar, not under the clock.

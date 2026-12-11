@@ -1,9 +1,9 @@
 // Offline cache for O-Goshi Coach. Only this site's own files and its fonts are cached.
 // Clips and recordings are blob: URLs inside the page and never pass through here.
-const VERSION = 'ogc-v2';
+const VERSION = 'ogc-v3';
 // The pose engine and model live in their own cache, named for their versions, so app updates don't download them again.
 const ENGINE_CACHE = 'ogc-engine-1.2.3-4eaa5eb7';
-const SHELL = ['./', './index.html', './app.js', './coach.js', './reference.js', './store.js', './manifest.webmanifest',
+const SHELL = ['./', './index.html', './app.js', './coach.js', './reference.js', './store.js', './visuals.js', './tipviz.js', './mannequin.js', './sim3d.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const ENGINE = ['./mediapipe/1.2.3/vision_bundle.mjs', './mediapipe/1.2.3/vision_wasm_internal.js',
   './mediapipe/1.2.3/vision_wasm_internal.wasm', './models/pose_landmarker_full-4eaa5eb7.task'];

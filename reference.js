@@ -57,7 +57,7 @@ function ik(root, target, a, b, pole) {
 }
 
 function pose(t, o) {
-  const yaw = at(KEYS, t, k => k.yaw) * Math.PI / 180, drop = at(KEYS, t, k => k.drop) * (o.dropScale ?? 1), lean = at(KEYS, t, k => k.lean) * Math.PI / 180, hg = at(KEYS, t, k => k.hip);
+  const yaw = at(o.K || KEYS, t, k => k.yaw) * Math.PI / 180, drop = at(o.K || KEYS, t, k => k.drop) * (o.dropScale ?? 1), lean = at(o.K || KEYS, t, k => k.lean) * Math.PI / 180, hg = at(o.K || KEYS, t, k => k.hip);
   const left = [Math.cos(yaw), 0, Math.sin(yaw)], face = [Math.sin(yaw), 0, -Math.cos(yaw)], up = [0, 1, 0], back = mul(face, -1);
   const local = v => add(add(mul(left, v[0]), mul(up, v[1])), mul(back, v[2]));
   const hc = [hg[0], B.hip - drop, hg[1]];
@@ -79,16 +79,16 @@ function pose(t, o) {
     const d = norm(sub(r.end, r.mid));
     P[index] = add(r.end, mul(d, 0.08)); P[pinky] = add(add(r.end, mul(d, 0.07)), mul(left, 0.015 * s)); P[thumb] = add(add(r.end, mul(d, 0.04)), mul(left, -0.02 * s));
   };
-  arm(1, P[11], at(KEYS, t, k => k.lw), 13, 15, 17, 19, 21);
-  arm(-1, P[12], at(KEYS, t, k => k.rw), 14, 16, 18, 20, 22);
+  arm(1, P[11], at(o.K || KEYS, t, k => k.lw), 13, 15, 17, 19, 21);
+  arm(-1, P[12], at(o.K || KEYS, t, k => k.rw), 14, 16, 18, 20, 22);
   // legs
   const leg = (s, hip, foot, k, a, heel, toe) => {
     const r = ik(hip, foot, B.thigh, B.shin, add(face, mul(left, 0.15 * s)));
     P[k] = r.mid; P[a] = r.end;
     P[heel] = add(add(r.end, mul(face, -0.04)), [0, -0.03, 0]); P[toe] = add(add(r.end, mul(face, 0.11)), [0, -0.04, 0]);
   };
-  leg(1, P[23], footAt(LF, t), 25, 27, 29, 31);
-  leg(-1, P[24], footAt(RF, t), 26, 28, 30, 32);
+  leg(1, P[23], footAt(o.LF || LF, t), 25, 27, 29, 31);
+  leg(-1, P[24], footAt(o.RF || RF, t), 26, 28, 30, 32);
   return { P, hc };
 }
 
@@ -99,6 +99,10 @@ const VW = 720, VH = 1280, S = 440; // pixels per metre in the virtual frame
 
 // opts are only for the app's own tests (a slower rep, a rep with a pause, a rep with no hip drop).
 export function buildReference(opts = {}) {
+  if (opts.edit) { // tests only: change copies of the keyframes to make a rep with a known mistake
+    opts = { ...opts, K: KEYS.map(k => JSON.parse(JSON.stringify(k))), RF: RF.map(k => ({ ...k, at: k.at.slice() })), LF: LF.map(k => ({ ...k, at: k.at.slice() })) };
+    opts.edit(opts.K, opts.RF, opts.LF);
+  }
   const frames = [], scale = opts.timeScale || 1, pauseAt = opts.pauseAt ?? Infinity, pauseSec = opts.pauseSec || 0;
   const total = 2 + (END - 2) * scale + pauseSec;
   const keyTime = t => { // real time -> keyframe time

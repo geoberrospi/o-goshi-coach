@@ -284,6 +284,7 @@ export function realtimeMap(n, uph, rph, ufps, rfps, rlen) {
 }
 
 /* ---------- scoring ---------- */
+const entry0 = ph => ph.entry;
 const RANK = { green: 0, yellow: 1, red: 2 };
 const worst = cs => cs.reduce((a, c) => (c && c !== 'gray' && RANK[c] > RANK[a] ? c : a), 'green');
 const timeColor = r => Math.abs(r) <= T.timeGreen ? 'green' : Math.abs(r) <= T.timeYellow ? 'yellow' : 'red';
@@ -295,15 +296,19 @@ function angleCompare(us, rs, map, a, b, keys) {
   let best = null;
   for (const k of keys) {
     const d = [];
-    for (let f = a; f <= b; f++) { const u = us[f], r = rs[map[f]]; if (u && r && Number.isFinite(u[k]) && Number.isFinite(r[k])) d.push(u[k] - r[k]); }
+    let at = -1, big = -1;
+    for (let f = a; f <= b; f++) { const u = us[f], r = rs[map[f]]; if (u && r && Number.isFinite(u[k]) && Number.isFinite(r[k])) { const x = u[k] - r[k]; d.push(x); if (Math.abs(x) > big) { big = Math.abs(x); at = f; } } }
     if (d.length < 2) continue;
     const signed = median(d), abs = median(d.map(Math.abs));
-    if (!best || abs > best.abs) best = { key: k, abs, signed };
+    if (!best || abs > best.abs) best = { key: k, abs, signed, at };
   }
   return best;
 }
-function angleCue(c, phaseName) {
-  const j = JOINT_NAMES[c.key], deg = Math.max(5, r5(c.abs));
+// Analysis runs on a right-handed version of the rep. For a left-handed thrower the words swap back,
+// so a cue names the body part you actually used.
+export const sideWord = (word, left) => left ? word.replace(/\b(left|right)\b/g, m => m === 'left' ? 'right' : 'left') : word;
+function angleCue(c, phaseName, left) {
+  const j = sideWord(JOINT_NAMES[c.key], left), deg = Math.max(5, r5(c.abs));
   if (c.key === 'lean') return `${phaseName}: you leaned about ${deg}° ${c.signed > 0 ? 'more' : 'less'} than the reference.`;
   if (/Knee/.test(c.key)) return `${phaseName}: your ${j} was about ${deg}° ${c.signed > 0 ? 'straighter' : 'more bent'} than the reference.`;
   if (/Elbow/.test(c.key)) return `${phaseName}: your ${j} was about ${deg}° ${c.signed > 0 ? 'straighter' : 'more bent'} than the reference.`;
@@ -319,7 +324,7 @@ export function prepare(frames, fps, dims, opts = {}) {
   const cal = calibrate(fr, fps, dims);
   if (!cal.ok) return { ok: false, reason: cal.reason, swapped: sw.swapped, display: sw.frames };
   const sig = signals(fr, fps, dims, cal), ph = phases(sig, cal, fps);
-  return { ok: true, frames: fr, display: sw.frames, swapped: sw.swapped, cal, sig, ph, fps, dims, hasW: Number.isFinite(cal.Hw) };
+  return { ok: true, left: !!opts.left, frames: fr, display: sw.frames, swapped: sw.swapped, cal, sig, ph, fps, dims, hasW: Number.isFinite(cal.Hw) };
 }
 
 export function score(user, ref, opts = {}) {
@@ -334,6 +339,8 @@ export function score(user, ref, opts = {}) {
   const al = align(us, ph, rs, rph, fps, rfps);
   res.map = al.map; res.rtMap = realtimeMap(us.length, ph, rph, fps, rfps, rs.length);
   const map = al.map;
+  const left = !!user.left, pullW = left ? 'right' : 'left', hipW = left ? 'left' : 'right';
+  const near = (f, back, fwd, lo, hi) => [Math.max(lo, f - Math.round(back * fps)), Math.min(hi, f + Math.round(fwd * fps))];
 
   const seg = { kuzushi: [ph.onset, ph.entry - 1], entry: [ph.entry, ph.turnMid - 1], turn: [ph.turnMid, ph.turnDone], kake: [ph.turnDone + 1, ph.kakeEnd] };
   const rseg = { kuzushi: [rph.onset, rph.entry - 1], entry: [rph.entry, rph.turnMid - 1], turn: [rph.turnMid, rph.turnDone], kake: [rph.turnDone + 1, rph.kakeEnd] };
@@ -346,13 +353,15 @@ export function score(user, ref, opts = {}) {
   // Kuzushi: pulling hand rises
   chk.pullRise = { name: 'Pulling hand rises', from: 'left wrist 15 vs left shoulder 11', value: peak ? peak.lwH : NaN };
   chk.pullRise.color = !peak ? 'gray' : peak.lwH >= 0 ? 'green' : peak.lwH >= -0.05 ? 'yellow' : 'red';
-  chk.pullRise.cue = !peak ? null : peak.lwH >= 0 ? null : `Your left hand peaked ${pct(-peak.lwH)}% of your height below shoulder level at ${tf(peak.f, fps)}. Raise it to shoulder height or above as you break balance.`;
+  chk.pullRise.cue = !peak ? null : peak.lwH >= 0 ? null : `Your ${pullW} hand peaked ${pct(-peak.lwH)}% of your height below shoulder level at ${tf(peak.f, fps)}. Raise it to shoulder height or above as you break balance.`;
+  if (peak) Object.assign(chk.pullRise, { kind: 'pullRise', at: peak.f, seg: near(peak.f, 0.6, 0.3, ph.onset, ph.turnDone) });
   // Kuzushi: draws in
   if (peak && Number.isFinite(peak.lwChest)) {
     const after = range(us, peak.f, ph.kakeEnd).filter(s => Number.isFinite(s.lwChest));
-    const minC = after.reduce((m, s) => Math.min(m, s.lwChest), peak.lwChest), d = peak.lwChest - minC;
+    const close = after.reduce((a, s) => (s.lwChest < a.lwChest ? s : a), peak), minC = close.lwChest, d = peak.lwChest - minC;
     chk.pullIn = { name: 'Pulling hand draws in', from: 'left wrist 15 to shoulder midpoint (3D)', value: d, color: d >= T.drawIn ? 'green' : d >= T.drawIn / 2 ? 'yellow' : 'red' };
-    chk.pullIn.cue = d >= T.drawIn ? null : `After it rose, your left hand came only ${pct(d)}% of your height closer to your chest (aim for ${pct(T.drawIn)}% or more). Draw it in toward your chest.`;
+    chk.pullIn.cue = d >= T.drawIn ? null : `After it rose, your ${pullW} hand came only ${pct(d)}% of your height closer to your chest (aim for ${pct(T.drawIn)}% or more). Draw it in toward your chest.`;
+    Object.assign(chk.pullIn, { kind: 'pullIn', at: close.f, seg: [peak.f, Math.max(close.f, Math.min(ph.kakeEnd, peak.f + Math.round(1.2 * fps)))] });
   }
   // Kuzushi: hip arm reaches around
   {
@@ -361,29 +370,34 @@ export function score(user, ref, opts = {}) {
     const best = w2.reduce((a, s) => (!a || s.rwBehind > a.rwBehind ? s : a), null);
     chk.hipArm = { name: 'Hip arm reaches around', from: 'right wrist 16 vs hips 23, 24 (3D)', value: best ? best.rwBehind : NaN };
     chk.hipArm.color = !best ? 'gray' : ok ? 'green' : best.rwBehind >= 0 ? 'yellow' : 'red';
-    chk.hipArm.cue = !best || ok ? null : best.rwBehind < T.hipArmBehind ? 'Your right hand stayed in front of your hip line. Reach it around to hip height behind you, as if around uke’s waist.' : 'Your right hand went behind you but not at hip height. Keep it level with your belt.';
+    chk.hipArm.cue = !best || ok ? null : best.rwBehind < T.hipArmBehind ? `Your ${hipW} hand stayed in front of your hip line. Reach it around to hip height behind you, as if around uke’s waist.` : `Your ${hipW} hand went behind you but not at hip height. Keep it level with your belt.`;
+    if (best) Object.assign(chk.hipArm, { kind: 'hipArm', at: best.f, seg: near(best.f, 0.5, 0.3, ph.entry, ph.kakeEnd) });
   }
   // Entry: hips drop
   {
     const w3 = range(us, ph.entry, ph.kakeEnd); const md = w3.reduce((m, s) => Math.max(m, s.drop), -Infinity);
+    const low = w3.reduce((a, s) => (!a || s.drop > a.drop ? s : a), null);
     const v = Number.isFinite(md) ? md : NaN;
     chk.hipDrop = { name: 'Hips drop', from: 'hip midpoint 23, 24 vs standing level', value: v, color: !Number.isFinite(v) ? 'gray' : v >= T.hipDrop ? 'green' : v >= T.hipDrop / 2 ? 'yellow' : 'red' };
     chk.hipDrop.cue = !(v < T.hipDrop) ? null : `Your hips dropped ${Math.max(0, pct(v))}% of your height below standing (aim for ${pct(T.hipDrop)}% or more). Bend your knees as you step in so your hips go under uke’s.`;
+    if (low) Object.assign(chk.hipDrop, { kind: 'hipDrop', at: low.f, seg: near(low.f, 0.6, 0.3, ph.entry, ph.kakeEnd) });
   }
   // Entry: step order
   chk.stepOrder = { name: 'Step order', from: 'ankles 27, 28 speed in the image', value: ph.firstFoot };
   chk.stepOrder.color = ph.order === 'no-step' ? 'gray' : ph.firstFoot === 'right' ? 'green' : 'red';
-  chk.stepOrder.cue = ph.order === 'no-step' ? 'No clear foot step was found, so step order was not checked.' : ph.firstFoot === 'right' ? null : 'Your left foot moved first. Step the right foot in first, then swing the left foot back.';
+  chk.stepOrder.cue = ph.order === 'no-step' ? 'No clear foot step was found, so step order was not checked.' : ph.firstFoot === 'right' ? null : sideWord('Your left foot moved first. Step the right foot in first, then swing the left foot back.', left);
+  Object.assign(chk.stepOrder, ph.order === 'no-step' ? { kind: 'noStep', at: ph.turnMid, seg: [ph.onset, ph.turnMid] } : { kind: 'stepOrder', at: ph.entry, seg: [Math.max(0, ph.entry - Math.round(0.3 * fps)), ph.turnMid] });
   // Turn: turn completes
   chk.turn = { name: 'Turn completes', from: 'facing of hips 23, 24 and shoulders 11, 12 (3D)', value: ph.maxTurn };
   chk.turn.color = !ph.hasYaw ? 'gray' : ph.maxTurn >= T.turnMin ? 'green' : ph.maxTurn >= T.turnMin * 0.75 ? 'yellow' : 'red';
   chk.turn.cue = ph.maxTurn >= T.turnMin ? null : `You turned about ${r5(ph.maxTurn)}°. Keep turning until your back faces uke (close to 180°).`;
+  Object.assign(chk.turn, { kind: 'turn', at: ph.maxTurnF, seg: [ph.onset, Math.max(ph.maxTurnF, ph.turnDone)] });
   // Turn: feet set
   {
     const w4 = range(us, ph.turnDone, Math.min(us.length - 1, ph.turnDone + Math.round(0.2 * fps))).map(s => s.stance);
     const st = median(w4);
     const c = !Number.isFinite(st) ? 'gray' : (st >= T.stanceGreen[0] && st <= T.stanceGreen[1]) ? 'green' : (st < T.stanceRed[0] || st > T.stanceRed[1]) ? 'red' : 'yellow';
-    chk.feet = { name: 'Feet set', from: 'ankles 27, 28 distance (3D)', value: st, color: c };
+    chk.feet = { name: 'Feet set', from: 'ankles 27, 28 distance (3D)', value: st, color: c, kind: 'feet', at: ph.turnDone, seg: [Math.max(ph.entry, ph.turnDone - Math.round(0.4 * fps)), Math.min(us.length - 1, ph.turnDone + Math.round(0.3 * fps))] };
     chk.feet.cue = c === 'green' || c === 'gray' ? null : st < T.stanceGreen[0] ? `Your feet ended ${pct(st)}% of your height apart, which is narrow (aim for ${pct(T.stanceGreen[0])}–${pct(T.stanceGreen[1])}%, about shoulder width).` : `Your feet ended ${pct(st)}% of your height apart, which is wide (aim for ${pct(T.stanceGreen[0])}–${pct(T.stanceGreen[1])}%, about shoulder width).`;
   }
   // Turn: upright posture until the turn is done
@@ -396,6 +410,9 @@ export function score(user, ref, opts = {}) {
     chk.posture.cue = nose ? `Your head dropped below shoulder level at ${tf(nose.f, fps)}, before the turn finished. Keep your head up.`
       : fold ? `You leaned about ${r5(fold.lean)}° forward at ${tf(fold.f, fps)}, before the turn finished. Stay upright until your back faces uke.`
       : maxLean > T.foldLean * 0.75 ? `You leaned up to about ${r5(maxLean)}° before the turn finished; stay a little more upright.` : null;
+    const leanest = w5.reduce((a, x) => (!a || (x.lean || 0) > (a.lean || 0) ? x : a), null);
+    const pk = nose ? 'postureNose' : fold ? 'postureFold' : 'postureLean', pf = nose ? nose.f : fold ? fold.f : leanest ? leanest.f : ph.turnMid;
+    Object.assign(chk.posture, { kind: pk, at: pf, seg: near(pf, 0.6, 0.3, ph.onset, ph.turnDone) });
   }
   // Hesitation, measured on your own rep (before alignment, which would stretch a pause away)
   let hes = null;
@@ -425,12 +442,12 @@ export function score(user, ref, opts = {}) {
     const colors = row.checks.map(c => c.color);
     if (row.angleColor) colors.push(row.angleColor);
     if (row.timeColor) colors.push(row.timeColor);
-    if (p.key === 'entry' && ph.order === 'turn-before-step') { colors.push('red'); row.cues.push('Your hips turned before your feet stepped in. Step in first, then turn.'); }
-    if (res.hesitation && res.hesitation.phase === p.key) { colors.push('red'); row.cues.push(`You paused about ${r1(res.hesitation.sec)} s at ${r1(res.hesitation.at)} s. Keep the hips moving from step-in through the turn.`); }
+    if (p.key === 'entry' && ph.order === 'turn-before-step') { colors.push('red'); row.cues.push({ text: 'Your hips turned before your feet stepped in. Step in first, then turn.', kind: 'turnBeforeStep', at: ph.turnMid, seg: [ph.onset, Math.max(ph.turnMid, entry0(ph))] }); }
+    if (res.hesitation && res.hesitation.phase === p.key) { colors.push('red'); row.cues.push({ text: `You paused about ${r1(res.hesitation.sec)} s at ${r1(res.hesitation.at)} s. Keep the hips moving from step-in through the turn.`, kind: 'hesitation', at: hes[0], seg: [Math.max(0, hes[0] - Math.round(0.3 * fps)), Math.min(us.length - 1, hes[hes.length - 1] + Math.round(0.3 * fps))], pause: [hes[0], hes[hes.length - 1]] }); }
     row.color = p.display ? 'gray' : worst(colors);
-    for (const c of row.checks) if (c.cue) row.cues.push(c.cue);
-    if (row.angle && row.angle.abs > T.angleGreen) row.cues.push(angleCue(row.angle, p.name));
-    if (row.timeColor && row.timeColor !== 'green') row.cues.push(`${p.name} took ${r1(row.sec)} s; the reference takes ${r1(row.refSec)} s (${row.ratio > 0 ? 'slower' : 'faster'} by ${pct(Math.abs(row.ratio))}%).`);
+    for (const c of row.checks) if (c.cue) row.cues.push({ text: c.cue, kind: c.kind || 'check', at: c.at ?? s[0], seg: c.seg || s });
+    if (row.angle && row.angle.abs > T.angleGreen) row.cues.push({ text: angleCue(row.angle, p.name, left), kind: 'angle', joint: row.angle.key, signed: row.angle.signed, at: row.angle.at >= 0 ? row.angle.at : s[0], seg: s });
+    if (row.timeColor && row.timeColor !== 'green') row.cues.push({ text: `${p.name} took ${r1(row.sec)} s; the reference takes ${r1(row.refSec)} s (${row.ratio > 0 ? 'slower' : 'faster'} by ${pct(Math.abs(row.ratio))}%).`, kind: 'timing', at: s[0], seg: s, sec: row.sec, refSec: row.refSec, refSeg: r });
     if (p.display) {
       const w6 = range(us, s[0], s[1]);
       row.info = w6.length ? `Most forward lean ${r5(w6.reduce((m, x) => Math.max(m, x.lean || 0), 0))}°, lowest hips ${pct(w6.reduce((m, x) => Math.max(m, x.drop), -1))}% of height below standing. Shown only: a solo rep has no uke's weight, so kake is not scored.` : 'Not enough frames after the turn.';
@@ -438,7 +455,7 @@ export function score(user, ref, opts = {}) {
     }
     res.phases.push(row);
   }
-  res.cues = res.phases.filter(p => !p.display).flatMap(p => p.cues.map(c => ({ phase: p.key, color: p.color, text: c })));
+  res.cues = res.phases.filter(p => !p.display).flatMap(p => p.cues.map(c => ({ phase: p.key, color: p.color, ...c })));
   res.peakSpeed = us.reduce((m, s) => Math.max(m, s && Number.isFinite(s.speed) ? s.speed : 0), 0);
   res.ok = true;
   return res;

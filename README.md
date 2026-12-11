@@ -18,7 +18,7 @@ A solo O-goshi coach that runs entirely in the phone's browser. Record or open a
 
 The repo holds only the app's own source. The pose engine and model are binary files, so they are not committed. On every push to `main`, the GitHub Actions workflow in `.github/workflows/pages.yml`:
 
-1. Copies `index.html`, `app.js`, `coach.js`, `reference.js`, `store.js`, `sw.js`, `manifest.webmanifest` and `icons/` into `_site/`.
+1. Copies `index.html`, `app.js`, `coach.js`, `reference.js`, `store.js`, `visuals.js`, `tipviz.js`, `mannequin.js`, `sim3d.js`, `sw.js`, `manifest.webmanifest` and `icons/` into `_site/`.
 2. Runs `scripts/fetch-mediapipe.sh`, which downloads
    - `@mediapipe/tasks-vision@1.2.3` from the npm registry (engine code and WebAssembly), and
    - `pose_landmarker_full.task` from Google's MediaPipe model storage,
@@ -52,20 +52,23 @@ If something fails, open **Engine details** at the bottom of the Pose tracking b
 - **Phases**: Kuzushi (first movement to first step), Entry (to hips turned 90°), Turn (to 85% of your full turn), Kake (to settled). Kuzushi, Entry and Turn are scored green, yellow or red; Kake is shown but not scored, because a solo rep has no uke's weight.
 - **Checks**: pulling hand rises and draws in, hip arm reaches around, step order, hip drop, turn completes, feet set, upright through the turn, plus joint-angle gaps against the reference (time-aligned with DTW) and phase timing. Angles are rounded to 5°, and every threshold is a starting guess listed in `coach.js` `T`.
 - **Ghost**: the reference skeleton, turned to face the way you faced at the start, scaled to your height, and drawn beside or over you. "Matched to you" uses the DTW alignment; "Real time" plays it at its own speed from your first movement.
+- **Tip pictures** (`visuals.js` picks what to show, `tipviz.js` draws it): under each tip, a small looping window cropped to the body part the tip is about (pulling hand, hip arm, hips, feet, trunk or one joint), your skeleton against the gold reference, timed to the frames around the moment the tip is about, with an arrow or line showing the fix. Most are drawn as the camera saw you; turn, hip-arm and feet tips are drawn from above, rebuilt from the 3D landmarks. Timing tips show time bars instead. When the landmarks around that moment are missing or low-confidence, the tip says so instead of drawing a picture. Tap a tip to jump the main replay to that moment.
+- **Proper throw simulation** (`mannequin.js` builds the motion, `sim3d.js` draws it with plain WebGL): the reference throw on a simple 3D body made of rounded shapes, moved only by the reference's 3D landmarks. The landmarks are centred on the hips, so the step forward is rebuilt by keeping the planted foot still from frame to frame. Play, pause, scrub, 1×, ½× and ¼×, phase buttons, four views, drag sideways to walk around it. It is mirrored when Throwing side is Left. If WebGL is off, a flat drawing of the same body is shown.
 - **Reference**: the built-in reference is a parametric O-goshi generated from hand-set keyframes (`reference.js`). It is not a recording of anyone. You can import another reference as JSON; it must name its license in `source.license`.
 
 ## Tests
 
-`node --test tests/coach.test.mjs` runs the scoring tests on synthetic reps (Node 20 or newer, no packages needed).
+`node --test tests/coach.test.mjs tests/visuals.test.mjs tests/sim.test.mjs tests/layout.test.mjs` runs the scoring, tip-picture, simulation and layout tests on synthetic reps (Node 20 or newer, no packages needed).
 
 ## Build order
 
 1. Shell (clip player): done
 2. Eye (pose model + skeleton): done
-3. Ghost (reference skeleton beside or over yours): this version
-4. Coach (phases, checkpoints, colours, cues): this version
-5. History (skeleton-only reps kept on the device): this version
+3. Ghost (reference skeleton beside or over yours): done
+4. Coach (phases, checkpoints, colours, cues): done
+5. History (skeleton-only reps kept on the device): done
 6. Static host, offline PWA, live camera: done
+7. Tip pictures, proper throw simulation, one-state phone layout: this version (0.4)
 
 ## Credits
 
