@@ -27,3 +27,34 @@ test('the service worker caches every app file and the deploy copies them', () =
     assert.ok(wf.includes(' ' + f), 'pages.yml copies ' + f);
   }
 });
+
+test('mobile order: video and replay, then Coach tips, the simulation, History, and details last', () => {
+  const at = id => { const i = html.indexOf('id="' + id + '"'); assert.ok(i > 0, id); return i; };
+  const order = ['screen', 'replayCtl', 'coachCard', 'cueList', 'saveCard', 'simCard', 'histCard', 'poseCard'].map(at);
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  // the clip's speed and Ghost choices sit with the replay controls, under the video
+  const replay = html.slice(at('replayCtl'), at('acts'));
+  for (const k of ['data-rate="1"', 'data-ghost="beside"', 'id="play"', 'id="scrub"']) assert.ok(replay.includes(k), k);
+});
+
+test('one colour legend everywhere: you red and blue, Ghost gold, phases green, yellow, red and gray', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), tv = readFileSync(new URL('../tipviz.js', import.meta.url), 'utf8');
+  const v = n => (new RegExp('--' + n + ':(#[0-9a-f]{6})').exec(html) || [])[1];
+  assert.equal(v('meL'), '#ff5a4e'); assert.equal(v('meR'), '#72b8ff'); assert.equal(v('gold'), '#ffd34d');
+  assert.deepEqual([v('pg'), v('py'), v('pr'), v('pn')], ['#3fbf6f', '#f2c230', '#ff5a4e', '#8a90a8']);
+  assert.match(app, /COL = \['#ffffff', '#ff5a4e', '#72b8ff'\]/); assert.match(app, /GHOST = '#ffd34d'/);
+  assert.match(app, /green: '#3fbf6f', yellow: '#f2c230', red: '#ff5a4e', gray: '#8a90a8'/);
+  assert.match(tv, /COL = \['#ffffff', '#ff5a4e', '#72b8ff'\], GOLD = '#ffd34d'/);
+});
+
+test('tap targets are at least 44 px and the page loads nothing from other sites', () => {
+  const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const sel = m[1].trim(), mh = /(?:^|;)min-height:(\d+)px/.exec(m[2]);
+    if (mh && /\.(chip|btn|small|tip|tbtn)\b|summary|select/.test(sel)) assert.ok(+mh[1] >= 44, sel + ' min-height ' + mh[1]);
+    const w = /(?:^|;)width:(\d+)px/.exec(m[2]);
+    if (w && /\.tbtn\b/.test(sel) && !/svg/.test(sel)) assert.ok(+w[1] >= 44, sel + ' width ' + w[1]);
+  }
+  assert.ok(!/(href|src)="https?:/.test(html), 'no third-party fonts or scripts');
+  assert.match(html, /\.tv\{[^}]*max-width:560px/);
+});
