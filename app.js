@@ -8,8 +8,10 @@ import * as store from './store.js';
 import { cueVisual, keyMs } from './visuals.js';
 import { drawTip } from './tipviz.js';
 import { mountSim } from './sim3d.js';
+import { footModel, mountFootMap } from './footmap.js';
+import { mountCompare } from './compare.js';
 
-const APP_VERSION = '0.7';
+const APP_VERSION = '0.9';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
 
@@ -603,22 +605,72 @@ function tipItem(c, res) {
   });
   else b.disabled = true;
   li.append(b);
+  if (jump !== null && res.ok && res.map && coach.user && coach.user.hasW) {
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'chip tipx'; x.textContent = 'Side by side at this moment';
+    x.addEventListener('click', () => { if (live || analysing || mode === 'none') return; openPairAt(jump); });
+    li.append(x);
+  }
   return li;
 }
 
 /* ---- Proper throw simulation: the reference on a 3D body ---- */
+// Simulation tab: Reference (the throw on its own) or Side by side (your rep next to it); the foot map under
+// either follows whichever one is showing.
+let simMode = 'ref', refFoot = null, pairFoot = null, pairRes = null;
 const sim = mountSim({ canvas: $('simCv'), play: $('simPlay'), playIcon: $('simIcon'), scrub: $('simScrub'), time: $('simTime'), phase: $('simPh'), note: $('simNote'),
-  speed: [...document.querySelectorAll('[data-simrate]')], phases: [...document.querySelectorAll('[data-simph]')], views: [...document.querySelectorAll('[data-simview]')] });
+  speed: [...document.querySelectorAll('[data-simrate]')], phases: [...document.querySelectorAll('[data-simph]')], views: [...document.querySelectorAll('[data-simview]')],
+  onTime: t => { if (simMode === 'ref') foot.setTime(t); } });
+const cmp = mountCompare({ canvases: [$('cmpU'), $('cmpR')], labels: [$('cmpLabU'), $('cmpLabR')], play: $('cmpPlay'), playIcon: $('cmpIcon'), scrub: $('cmpScrub'), time: $('cmpTime'),
+  drift: $('cmpDrift'), note: $('cmpNote'), speed: [...document.querySelectorAll('[data-cmprate]')], views: [...document.querySelectorAll('[data-cmpview]')],
+  onTime: t => { if (simMode === 'pair') foot.setTime(t); } });
+const foot = mountFootMap({ canvas: $('footCv'), beats: $('footBeats'), info: $('footInfo'), onSeek: f => (simMode === 'pair' ? cmp : sim).seek(f) });
+const pairReady = () => !!(pairFoot && pairFoot.mode === 'pair' && cmp.loaded);
+function setSimMode(m) {
+  if (m === 'pair' && !pairReady()) m = 'ref';
+  simMode = m;
+  for (const b of document.querySelectorAll('[data-simmode]')) b.setAttribute('aria-pressed', b.dataset.simmode === m ? 'true' : 'false');
+  $('simRef').hidden = m !== 'ref'; $('simPair').hidden = m !== 'pair'; $('footKeyYou').hidden = m !== 'pair';
+  (m === 'pair' ? sim : cmp).pause();
+  foot.load(m === 'pair' ? pairFoot : refFoot);
+  foot.setTime(m === 'pair' ? cmp.time : sim.time);
+}
+for (const b of document.querySelectorAll('[data-simmode]')) b.addEventListener('click', () => setSimMode(b.dataset.simmode));
+// a tip's "Side by side" button: both pictures and the foot map jump to that moment of your rep
+function openPairAt(f) {
+  if (!pairReady()) return;
+  pausePlayback(); showTab('sim'); setSimMode('pair'); cmp.seek(f);
+}
+function refSpec() {
+  const r = coach.ref, ok = !!(coach.refPrep && coach.refPrep.ok);
+  return { frames: coach.refDisp, fps: r.fps, ph: ok ? coach.refPrep.ph : null, start: ok ? coach.refPrep.cal.start : 0, partner: coach.refPartner, beats: r.beats };
+}
+// Side by side needs a scored rep with 3D landmarks and the coach's alignment to the reference.
+function renderPair() {
+  const res = coach.res, u = coach.user;
+  if (res === pairRes) return; pairRes = res;
+  pairFoot = null;
+  if (res && res.ok && res.map && u && u.ok && u.hasW) {
+    try { pairFoot = footModel(refSpec(), { frames: u.display, fps: u.fps, start: u.cal.start, ph: u.ph, map: res.map }); } catch (e) { log('Side by side failed: ' + msg(e)); pairFoot = null; }
+    if (pairFoot && pairFoot.mode !== 'pair') pairFoot = null;
+  }
+  const ok = !!pairFoot && cmp.load(pairFoot, res, { left: settings.side === 'left' });
+  const pb = document.querySelector('[data-simmode="pair"]'); pb.disabled = !ok;
+  pb.title = ok ? '' : 'Open or record a rep and let the coach score it to compare it side by side.';
+  if (!ok && simMode === 'pair') setSimMode('ref'); else if (simMode === 'pair') setSimMode('pair');
+}
 let simKey = '';
 function renderSim() {
   prepRef();
+  renderPair();
   const r = coach.ref, key = (r.id || '') + '|' + (r.createdAt || '') + '|' + settings.side;
   if (key === simKey) return; simKey = key;
+  try { refFoot = footModel(refSpec()); } catch (e) { log('Foot map failed: ' + msg(e)); refFoot = null; }
+  if (simMode === 'ref') { foot.load(refFoot); }
   const ok = !!(coach.refPrep && coach.refPrep.ok), left = settings.side === 'left';
   const partner = coach.refPartner;
   const shown = sim.load(coach.refDisp, r.fps, ok ? coach.refPrep.ph : null, ok ? coach.refPrep.cal.start : 0, left, { partner, beats: partner ? r.beats : null });
   $('simInfo').textContent = shown ? (r.name || 'The reference') + (partner ? ': you in the white gi, uke see-through in blue. ' : ' on a 3D judoka in a white gi, moved only by the reference’s landmarks. ') +
-    (left ? 'Mirrored for a left-handed throw. ' : '') + (r.builtin ? 'The built-in reference is generated from keyframes, not a recording of a person, so read it as a textbook shape. ' : '') +
+    (left ? 'Mirrored for a left-handed throw. ' : '') + (r.builtin ? 'The built-in reference is keyframes written in code (its poses follow the Kodokan x IJF Academy video, with the creator’s permission), not a recording, so read it as a textbook shape. ' : '') +
     (partner ? 'Coach and Ghost score you against the white judoka only; uke is there to show the grips, the hip loading and the fall.' : 'It is a solo rep: uke is only marked as a gold ring on the mat.') +
     (ok ? '' : ' The phases could not be found in this reference, so the phase buttons are off.') : '';
 }

@@ -91,6 +91,7 @@ input[type=range]{flex:1;accent-color:var(--solid);height:44px;margin:0}
 .tbtn.play{width:68px;height:68px;background:var(--solid);color:#0a1220;border-color:transparent}
 .tbtn svg{width:26px;height:26px;fill:currentColor}
 .tbtn:disabled{opacity:.35}
+.chip:disabled{opacity:.4;cursor:default}
 .vopts{display:grid;gap:8px;margin-top:4px}
 .vopt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 .vopt .lab{min-width:4.5em;text-align:right;margin:0 4px 0 0}
@@ -184,6 +185,7 @@ textarea{font:inherit;font-size:16px;color:inherit;background:rgba(0,0,0,.18);bo
 .cues li{border:1px solid var(--edge);border-left:3px solid var(--pn);border-radius:18px;background:var(--glass);overflow:hidden}
 .cues li.red{border-left-color:var(--pr)}.cues li.yellow{border-left-color:var(--py)}.cues li.green{border-left-color:var(--pg)}
 .cues li:not(:has(.tip)){padding:14px}
+.cues .tipx{margin:0 12px 12px;min-height:44px;font-size:14px}
 .tip{all:unset;box-sizing:border-box;display:grid;gap:10px;width:100%;min-height:44px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tip:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:16px}
 .tip:active{background:rgba(255,255,255,.04)}
@@ -197,6 +199,25 @@ textarea{font:inherit;font-size:16px;color:inherit;background:rgba(0,0,0,.18);bo
 .simv{position:relative;width:100%;max-width:760px;aspect-ratio:1/1.05;max-height:56svh;border-radius:24px;overflow:hidden;background:#0b1119;border:1px solid var(--edge);touch-action:pan-y;justify-self:center}
 @media (min-width:700px){.simv{aspect-ratio:4/3;max-height:62svh}}
 @media (orientation:landscape) and (max-height:560px){.simv{aspect-ratio:auto;max-height:none;height:calc(100svh - 150px - env(safe-area-inset-bottom))}}
+.simgrp{display:grid;gap:10px}
+.simmode{justify-self:center}
+/* Side by side: stacked on a phone held upright, next to each other in landscape */
+.pairv{display:grid;gap:8px;width:100%;max-width:760px;justify-self:center}
+.pairv .simv{aspect-ratio:4/3;max-height:31svh;width:100%}
+@media (orientation:landscape){.pairv{max-width:1100px;grid-template-columns:1fr 1fr}.pairv .simv{aspect-ratio:1/1.05;max-height:62svh}}
+@media (orientation:landscape) and (max-height:560px){.pairv .simv{aspect-ratio:auto;max-height:none;height:calc(100svh - 150px - env(safe-area-inset-bottom))}}
+.simph[data-color]:not([data-color=""])::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 7px 1px 0;background:var(--pn)}
+.simph[data-color=green]::before{background:var(--pg)}.simph[data-color=yellow]::before{background:var(--py)}.simph[data-color=red]::before{background:var(--pr)}
+.drift{margin:0;min-height:1.5em;text-align:center;font-size:15px;color:var(--ink)}
+.footmap{display:grid;gap:8px;border-radius:22px;padding:12px;width:100%;max-width:760px;justify-self:center;box-sizing:border-box}
+.footmap h3{margin:0}
+.footmap canvas{display:block;width:100%;aspect-ratio:1/1;max-height:46svh;border-radius:16px;border:1px solid var(--edge);background:#0b1119}
+.footmap .beats .chip{min-height:44px;padding:0 10px;font-size:13px}
+.fmline{margin:0;font-size:15px;min-height:3em}
+.fkey{font-size:13px}
+.fp{display:inline-block;width:10px;height:16px;border-radius:5px 5px 4px 4px;margin-right:6px;vertical-align:-3px}
+.fp.you{background:#f2f5fb;border:2px solid var(--meR)}.fp.uke{background:rgba(132,184,255,.25);border:1px solid rgba(132,184,255,.7)}
+.fp.box{width:16px;height:12px;border-radius:2px;border:1px dashed rgba(132,184,255,.7)}.fp.tgt{background:rgba(63,191,111,.18);border:1px dashed var(--pg)}.fp.off{border:2px solid var(--py)}
 .simv canvas{display:block;width:100%;height:100%}
 .simph{position:absolute;left:12px;top:12px;background:rgba(8,12,19,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:999px;padding:4px 12px;font:600 15px/1.4 var(--body)}
 .simtl{display:flex;align-items:center;gap:10px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:999px;padding:4px 16px 4px 4px;width:100%;max-width:760px;justify-self:center}
@@ -265,6 +286,8 @@ dd{margin:0;font:300 22px/1.3 var(--head);font-variant-numeric:tabular-nums;whit
  </div>
 
  <div class="card" id="simCard" data-pane="sim">
+  <div class="seg simmode" role="group" aria-label="What to show"><button class="chip" data-simmode="ref" aria-pressed="true">Reference</button><button class="chip" data-simmode="pair" aria-pressed="false" disabled title="Open or record a rep and let the coach score it to compare it side by side.">Side by side</button></div>
+  <div class="simgrp" id="simRef">
   <div class="simv"><canvas id="simCv" role="img" aria-label="A 3D judoka doing the reference O-goshi"></canvas><span class="simph" id="simPh" hidden></span></div>
   <div class="simtl pill"><button class="tbtn" id="simPlay" aria-label="Play the simulation" disabled><svg viewBox="0 0 24 24" id="simIcon"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="simScrub" min="0" max="0" value="0" step="1" aria-label="Simulation timeline" disabled><span id="simTime">0.00 s</span></div>
   <div class="simset pill">
@@ -274,6 +297,27 @@ dd{margin:0;font:300 22px/1.3 var(--head);font-variant-numeric:tabular-nums;whit
   </div>
   <p class="hint" id="simNote">Drag sideways on the picture to walk around the body. Tap a phase to jump to its start.</p>
   <p class="hint" id="simInfo"></p>
+  </div>
+  <div class="simgrp" id="simPair" hidden>
+  <div class="pairv">
+   <div class="simv pv"><canvas id="cmpU" role="img" aria-label="Your tracked rep on a 3D judoka"></canvas><span class="simph" id="cmpLabU">You</span></div>
+   <div class="simv pv"><canvas id="cmpR" role="img" aria-label="The reference O-goshi on a 3D judoka, with uke"></canvas><span class="simph" id="cmpLabR">Reference</span></div>
+  </div>
+  <p class="drift" id="cmpDrift" aria-live="polite"></p>
+  <div class="simtl pill"><button class="tbtn" id="cmpPlay" aria-label="Play side by side" disabled><svg viewBox="0 0 24 24" id="cmpIcon"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="cmpScrub" min="0" max="0" value="0" step="1" aria-label="Side by side timeline" disabled><span id="cmpTime">0.00 s</span></div>
+  <div class="simset pill">
+  <div class="set"><span class="lab">Speed</span><span class="seg"><button class="chip" data-cmprate="1" aria-pressed="false">1×</button><button class="chip" data-cmprate="0.5" aria-pressed="true">½×</button><button class="chip" data-cmprate="0.25" aria-pressed="false">¼×</button></span></div>
+  <div class="set"><span class="lab">View</span><span class="seg"><button class="chip" data-cmpview="angle" aria-pressed="true">45°</button><button class="chip" data-cmpview="side" aria-pressed="false">Side</button><button class="chip" data-cmpview="back" aria-pressed="false">Back ¾</button><button class="chip" data-cmpview="front" aria-pressed="false">Front</button><button class="chip" data-cmpview="above" aria-pressed="false">Above</button></span></div>
+  </div>
+  <p class="hint" id="cmpNote">Both pictures share one timeline, speed and camera. Drag sideways on either one to walk round both. Your arms, legs and trunk turn yellow or red where they drift more than 10° or 20° from the reference.</p>
+  </div>
+  <div class="footmap pill">
+   <h3>Foot placement</h3>
+   <canvas id="footCv" role="img" aria-label="Top-down map of the feet on the mat"></canvas>
+   <div class="seg beats" id="footBeats" role="group" aria-label="Jump to a beat"></div>
+   <p class="fmline" id="footInfo" aria-live="polite"></p>
+   <p class="pkey fkey"><span><i class="fp you"></i>Your feet (L red edge, R blue)</span><span><i class="fp uke"></i>Uke</span><span><i class="fp box"></i>Inside uke’s stance</span><span><i class="fp tgt"></i>Reference footprints</span><span id="footKeyYou" hidden><i class="fp off"></i>Your footprints: green, yellow or red</span></p>
+  </div>
  </div>
 
  <div class="card" id="histCard" data-pane="hist">

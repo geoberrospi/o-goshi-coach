@@ -25,7 +25,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp index.html app.js coach.js reference.js store.js visuals.js tipviz.js mannequin.js sim3d.js sw.js manifest.webmanifest _site/
+          cp index.html app.js coach.js reference.js store.js visuals.js tipviz.js mannequin.js sim3d.js footmap.js compare.js sw.js manifest.webmanifest _site/
           cp -r icons _site/
           touch _site/.nojekyll
       - name: Fetch pose engine and model from official sources

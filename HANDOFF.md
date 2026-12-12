@@ -1,69 +1,79 @@
-# Handoff: O-Goshi Coach 0.8 (Rigged two-person O-goshi from Kodokan reference, Fresnel ghost uke, zoomed judoka tip visuals, iPhone layout)
+# Handoff: O-Goshi Coach 0.9 (wrapping arm kept low, foot-placement map, Side by side)
 
-Publish this folder to the existing public repo `geoberrospi/o-goshi-coach`, branch `main`, on top of the 0.7 commit (`c8200057`). The existing workflow deploys it to GitHub Pages. No settings change is needed.
+Publish this folder to the existing public repo `geoberrospi/o-goshi-coach`, branch `main`, on top of the 0.8 commit. The existing workflow deploys it to GitHub Pages. No settings change is needed.
 
 ## Message for Jarvis
 
-Please replace the contents of `geoberrospi/o-goshi-coach` on `main` with this folder (8 files changed, nothing added, nothing removed), commit with the message "O-Goshi Coach 0.8: rigged two-person O-goshi, Fresnel uke outline, judoka tip visuals, and iPhone layout", push, and check that the "Deploy to GitHub Pages" run in the Actions tab finishes green. Do not add any other file: no videos, video frames, screenshots, exported JSON, `mediapipe/` or `models/` folders, tokens or notes. Report the run result and the commit link.
+Please publish O-Goshi Coach 0.9 from `o-goshi-coach-0.9.zip` to `geoberrospi/o-goshi-coach` on `main`, on top of the 0.8 commit. Before you start, check which commit `main` is on now: it should be the 0.8 commit ("O-Goshi Coach 0.8: rigged two-person O-goshi, …"). If `main` is not on 0.8, stop and report what you see.
 
-## Motion Source & License Note
+1. Copy the zip's files over the repo: 10 files changed and 4 files added, nothing removed (exact list below).
+2. Run `node --test tests/*.test.mjs` and expect 61 of 61 passing.
+3. Commit with the message: `O-Goshi Coach 0.9: wrapping arm kept low at belt level, foot-placement map, and Side by side with drift colours`
+4. Push, check that the compare view against 0.8 shows exactly these 14 files, and wait for "Deploy to GitHub Pages" to finish green.
+5. Report the commit link and the live site.
 
-- **Visual Reference:** Kodokan × IJF Academy 100 Techniques — *O-goshi* (`https://www.youtube.com/watch?v=yhu1mfy2vJ4`), used with creator permission solely as a visual reference for keyframe extraction and derivative animation.
-- **Intermediate & Runtime Format:** Retargeted into a clean, self-contained 33-landmark parametric skeleton (`FORMAT = 'o-goshi-coach.skeleton'`, 30 FPS) with planted-foot contact constraints, inverse-kinematic elbow/knee poles, and coupled tori + uke frame tracks (`frames` + `partner.frames`). Zero source video, frames, or external binary assets are included in the repository.
+Do not add any other file: no videos, video frames, screenshots or reference images, exported JSON, `mediapipe/` or `models/` folders, tokens or notes.
 
-## Exact Changed Files vs. v0.7 (`c8200057`) — 8 Changed, 0 Added, 0 Removed
+## Exact files vs 0.8: 10 changed, 4 added, 0 removed
 
-1. **`reference.js`**:
-   - **`KEYS` (`lw`, `lp`, `rw`, `rp`, `drop`):**
-     - Left hand (`lw` / `lp`, hikite): lifts uke's right sleeve in Pull (`t = 2.3s`), draws it tight across and down toward tori's chest (`lw` sweeps to `2°` at `t = 3.08s` and `0°` at `t = 3.25s` with radius `0.16` and tucked elbow pole `lp = [0.38, -0.85, 0.12]`), and follows uke down through Finish (`lw = [42, -0.31, 0.25]` at `4.15s`, `[45, -0.37, 0.3]` at `4.75s`) so uke's sleeve stays held within `0.105 m` (`< 0.16 m` threshold) through the entire fall.
-     - Right hand (`rw` / `rp`, tsurite): releases uke's left lapel during the turn (`t = 2.52s`), wraps smoothly around uke's waist at belt level (`rw` `-152°` with tucked elbow pole `rp = [-0.52, -0.68, 0.36]`), and places the wrist on uke's lower back (`ukeBack = sum(U.p, mul(U.U, 0.025), mul(U.F, -(DEPTH + 0.006)), mul(U.L, -0.035))`) so the 11.5 cm palm and fingers lie flat across uke's lower back / far hip at belt level without protruding sideways past uke's flank.
-     - Drop squat & chest-to-back contact: deepens `drop` to `0.155` H at `t = 3.25s` (hips ~27 cm below uke's belt in a staggered squat with head tucked) and tightens `AK` pelvis placement (`[0.03, 0.118, 0.112]`) for chest-to-back contact. Mirrors symmetrically when Throwing side is set to Left (`coach.js` `mirrorFrame`).
-   - **`source` metadata:** Records Kodokan × IJF Academy reference attribution and derivative license terms.
-2. **`mannequin.js`**:
-   - **`bodyParts()`:** Refined upper-arm deltoid taper (`[0.068, 0.068, 0.057, 0.057]`) and forearm gi sleeve cuff swell (`B: [0.05, 0.88, 0, 0.5], W: [0.12, 0.2]`) for sharper fighting-game silhouette readability at elbows and cuffs.
-3. **`sim3d.js`**:
-   - **`UKE_ALPHA` & `FS` fragment shader:** Lowered base interior `UKE_ALPHA` from `0.45` to `0.32` and added a view-dependent Fresnel silhouette rim (`edge = pow(1.0 - ndv, 2.2); c = mix(c * 0.85, vec3(0.45, 0.78, 1.0), edge * 0.88); alpha = mix(uAlpha * 0.6, 0.92, edge);`) so uke renders as a translucent blue ghost with a crisp sky-blue outline while tori's solid white gi, belt, and arms remain clearly distinguishable through uke in every view.
-4. **`tipviz.js`**:
-   - **`judoka()` & `capsule()`:** Replaced stick-figure `skeleton()` lines with zoomed shaded judoka mannequin/gi capsules (white gi jacket, dark belt band, gi sleeves and trousers, skin forearms/hands/feet/head for the user; translucent blue ghost with crisp outline for the target reference) cropped to the relevant body region (`pullArm`, `hipArm`, `hips`, `feet`, `turn`, `posture`, `joint`), with small green/red corrective accents and short labels.
-5. **`index.html`**:
-   - **Portrait simulation sizing & bottom tab clearance:** Adjusted `.simv` (`aspect-ratio: 1/1.05`, `max-height: 56svh`), compacted `.simtl` and `.simset` (`44px` chips with `padding: 0 9px; font-size: 13px` so all 5 View pills fit in one row), and increased `body` bottom clearance to `padding-bottom: calc(136px + env(safe-area-inset-bottom))` so the fixed bottom glass tab bar and Safari toolbar never overlap or hide Speed/Phase/View controls.
-6. **`tests/layout.test.mjs`**:
-   - Updated the `body` bottom padding regex assertion to match `padding-bottom:calc(136px + env(safe-area-inset-bottom))`.
-7. **`sw.js`**:
-   - Bumped `VERSION` from `'ogc-v6'` to `'ogc-v7'` so iPhone Safari immediately fetches the updated `index.html`, `reference.js`, `mannequin.js`, `sim3d.js`, and `tipviz.js`.
-8. **`HANDOFF.md`**:
-   - This file.
+Changed:
+1. `reference.js`
+   - The wrapping arm (right hand for a Right throw) no longer bends up to lift uke. From just before Drop until after Throw, the hand target is uke's lower back, held inside a box in your own trunk's frame (`WRAP`): about belt height, round the far side of uke's waist. The elbow is pointed down and slightly forward, so the forearm stays about level round uke's waist with the elbow below the shoulder. The lift now comes only from the legs and hips: hips rise under uke's pelvis while the arm stays put.
+   - The pulling hand (sleeve) is drawn forward and down tighter to your chest, with the elbow down and in, from Drop to Throw.
+   - The header comment now matches the `source` field: key poses derived from the Kodokan x IJF Academy O-goshi video, used as a visual reference with the creator's permission. The video and its frames are not in the repo.
+   - Mirrors for Left, as before.
+2. `mannequin.js`: each body part carries a limb tag (arm L/R, leg L/R, trunk), so Side by side can tint one limb.
+3. `sim3d.js`: the camera can be fitted to two motions at once, so both pictures in Side by side share one scale and framing; a per-limb tint option; the player reports its time, so the foot map follows play and scrub, and it can be told to jump to a frame.
+4. `app.js`: version 0.9; Simulation tab gets a Reference / Side by side switch; foot map wired to the reference player and to Side by side; each Coach tip gets a "Side by side at this moment" button; Simulation info text updated.
+5. `index.html`: Side by side markup (two pictures, drift line, play, scrub, speed, view) and the foot map card (canvas, beat buttons, one summary line, colour key). Pictures stack on a phone held upright and sit side by side in landscape, height-limited so the controls stay on screen. Every new button is at least 44 px.
+6. `sw.js`: cache `ogc-v8`, and it caches `footmap.js` and `compare.js` for offline use.
+7. `.github/workflows/pages.yml`: the deploy copy line includes `footmap.js` and `compare.js`.
+8. `tests/layout.test.mjs`: the new files are cached and deployed; Simulation markup and phone-safe sizes; 44 px rules for the new buttons.
+9. `README.md`: foot map and Side by side sections, the arm description, tests line, build order step 12.
+10. `HANDOFF.md`: this file.
 
-Unchanged (16 files): `.gitignore`, `.github/workflows/pages.yml`, `icons/` (3 PNGs), `scripts/fetch-mediapipe.sh`, `app.js`, `coach.js`, `store.js`, `visuals.js`, `manifest.webmanifest`, `README.md`, `tests/coach.test.mjs`, `tests/motion.test.mjs`, `tests/sim.test.mjs`, `tests/visuals.test.mjs`.
+Added:
+11. `footmap.js`: the top-down foot-placement map (model, comparison, drawing).
+12. `compare.js`: Side by side (limb drift, colours, shared timeline).
+13. `tests/arm.test.mjs`: 8 tests on the arms, Right and Left.
+14. `tests/footmap.test.mjs`: 8 tests on the foot map and Side by side.
 
-## Claude Code Replication Notes
+Unchanged (14 files): `.gitignore`, `coach.js`, `icons/` (3 PNGs), `manifest.webmanifest`, `scripts/fetch-mediapipe.sh`, `store.js`, `tests/coach.test.mjs`, `tests/motion.test.mjs`, `tests/sim.test.mjs`, `tests/visuals.test.mjs`, `tipviz.js`, `visuals.js`.
 
-- Zero build step, zero external dependencies, 100% vanilla ES modules (`reference.js`, `mannequin.js`, `sim3d.js`, `tipviz.js`, `index.html`, `sw.js`).
-- To tune arm wrap tightness at Drop (`t = 2.95–3.30s`), edit `KEYS[4..6]` (`lw`, `rw`, `lp`, `rp`) and `ukeBack` in `reference.js`.
-- To tune uke ghost transparency or rim thickness, edit `UKE_ALPHA` and the `if (uAlpha < 0.99)` block in `FS` inside `sim3d.js`.
-- To tune tip visual gi/ghost opacity or proportions, edit `giFill`, `giStroke`, and `capsule()` radii in `judoka()` inside `tipviz.js`.
+Tracking, Coach scoring, Ghost, History, skeleton-only saving with the video discarded, and offline use are unchanged. Side by side and the foot map only read data already on the phone; nothing is uploaded.
 
-## Verification Performed
+## New arm tests (`tests/arm.test.mjs`, Right and Left, Drop to Throw)
 
-1. **Exact SHA-256 Diff Verification vs v0.7 (`c8200057`):** Verified all 8 changed files (`reference.js`, `mannequin.js`, `sim3d.js`, `tipviz.js`, `index.html`, `tests/layout.test.mjs`, `sw.js`, `HANDOFF.md`) have updated SHA-256 digests and byte sizes, and the remaining 16 files are byte-identical.
-2. **Test Suite Verification (44/44 passing):** Verified all 44 assertions across `coach.test.mjs` (12), `visuals.test.mjs` (10), `sim.test.mjs` (8), `layout.test.mjs` (7), and `motion.test.mjs` (7):
-   - `motion.test.mjs` smoothness: `max_v = 0.154 m` (`< 0.16 m`), `max_a = 0.048 m/frame` (`< 0.05 m/frame`) across both Right and Left sides.
-   - `motion.test.mjs` arm paths: zero torso penetration, no swapped sides, wrapping hand flat on uke's lower back at belt height.
-   - `motion.test.mjs` sleeve grip retention: `max_sleeve_dist = 0.105 m` (`< 0.16 m`) from deepest load through Finish on both Right and Left sides.
-   - Run `node --test tests/*.test.mjs` (Node 20+) locally to confirm `44/44` passing tests.
-3. **Visual Contact Sheets & Portrait Layout Renders:**
-   - Verified 7-beat (`Grips`, `Pull`, `Turn in`, `Drop`, `Lift`, `Throw`, `Finish`) × `Side` & `Back 3/4` × `Right` & `Left` contact sheet.
-   - Verified `390×844` iPhone portrait Simulation layout showing single-row View pills and full clearance above the bottom tab bar.
-   - Verified corrective tip visual sheet across all tip types (`pullRise`, `pullIn`, `hipArm`, `hipDrop`, `stepOrder`, `turn`, `feet`, `postureFold`, `timing`) rendered in the zoomed judoka mannequin/gi style.
+- The wrapping wrist stays in the belt band (just under the hip centre to about a hand above the belt, measured up your trunk), and so does the wrapping elbow.
+- The wrapping elbow stays well below the shoulder (along the trunk and above the mat), no higher than the hand above the mat, and at or below the waist.
+- The wrapping forearm stays within 35° of level round uke's waist (square to your trunk).
+- The wrapping hand stays on uke's lower back (within 22 cm of uke's pelvis).
+- No upward arm lift: the wrapping hand does not rise up your trunk faster than 0.35 m/s, while your hips do rise into the throw.
+- The sleeve is held (pulling hand within 16 cm of uke's wrist), the pulling hand stays within 26 cm of your chest, and its elbow stays down.
+- Left is the mirror of Right.
 
-## iPhone Safari Test Checklist
+Measured on this build: wrapping wrist 13 cm up the trunk from Drop to Throw, about 0 m/s up the trunk, forearm tilt 16 to 23°, elbow 24 to 31 cm below the shoulder along the trunk, hand 13 to 17 cm from uke's pelvis.
 
-1. Hard-reload `https://geoberrospi.github.io/o-goshi-coach/` (or close and reopen the Home Screen PWA) so `sw.js` (`ogc-v7`) activates.
-2. Open the **Simulation** tab in portrait on iPhone: confirm the 3D viewport is large, all 5 View buttons sit on one row, and **Speed**, **Phase**, and **View** pills sit cleanly above the bottom tab bar with zero overlap.
-3. Scrub to **Drop** (~1.47 s) in **45°**, **Side**, and **Back ¾** views:
-   - Confirm tori's left arm pulls uke's sleeve tight across tori's chest with elbow down/in (no sideways extension).
-   - Confirm tori's right arm wraps around uke's waist with palm flat on uke's lower back at belt level without protruding past uke's far flank.
-   - Confirm uke appears as a translucent blue ghost with a clear outline and tori's white gi shows cleanly through uke.
-4. Switch **Throwing side** to **Left** (Coach tab → Settings) and verify the mirrored throw across all beats and views.
-5. Open the **Coach** tab on a scored rep and verify that corrective tip cards render zoomed judoka mannequin/gi visuals (not stick figures) with short labels and green/red accents.
-6. Verify **Replay**, **Ghost**, **History** save/export/import, and offline airplane-mode launch remain intact.
+## Foot map and Side by side tests (`tests/footmap.test.mjs`)
+
+Beats at the reference frames and tap targets; Left mirrors Right (the pivot foot swaps); at Drop both feet inside uke's stance, staggered with the throwing-side foot ahead; hips below uke's belt at Drop and rising into the Throw; the reference against itself is green everywhere; a foot moved off target turns yellow then red; the map draws every beat inside a phone-size canvas; limb drift is zero for the same pose, red for a bent-up arm, and uses the coach's angle thresholds.
+
+## Verification
+
+- `node --test tests/*.test.mjs`: 61 of 61 pass (arm 8, coach 12, foot map 8, layout 8, motion 7, sim 8, visuals 10).
+- App wiring checked in a simulated browser (jsdom, no real browser or GPU here): before a rep is scored, Side by side is disabled and the foot map shows the reference; on a scored rep, every tip has a "Side by side at this moment" button that opens Side by side at that moment; each beat button moves both pictures, the labels and the foot map to that beat; play advances both; switching back to Reference works.
+- Throw pictures were rendered with a software renderer (no Fresnel outline, uke drawn solid), not in Safari. App screens on a real iPhone still need checking with the list below.
+
+## iPhone Safari test checklist
+
+1. Hard-reload `https://geoberrospi.github.io/o-goshi-coach/` (or close and reopen the Home Screen app) so `ogc-v8` takes over.
+2. Simulation tab, Reference: scrub to Drop, Lift and Throw in Side and Back ¾. Your right arm stays low round uke's waist at belt level with the elbow down, and does not bend up; the left hand holds the sleeve tight to your chest; the lift comes from your legs and hips.
+3. Under the simulation, the Foot placement map follows play and scrub. Tap each beat (Grips to Finish): the 3D view jumps there too. At Drop the line says both feet are inside uke's stance.
+4. Set Throwing side to Left and check steps 2 and 3 mirror.
+5. Record or load a rep, let the Coach score it, then on a tip tap "Side by side at this moment". Portrait: the two pictures are stacked with no overlap or clipping and the controls stay above the tab bar. Turn to landscape: they sit side by side. Limbs that drift show yellow or red; the line under them names them.
+6. In Side by side, play, scrub, change speed and view: both pictures move together, and the foot map shows rings on your feet against the green targets.
+7. Replay, Ghost, Coach, History (save, export, import), Save skeleton and clear video, and airplane-mode launch still work.
+
+## Screenshot checklist (live site)
+
+Portrait and landscape: Simulation Reference with the foot map at Drop; Side by side on a scored rep at Lift; Coach tip with the "Side by side at this moment" button.
