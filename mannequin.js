@@ -150,7 +150,7 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
   const h = height / 1.75, parts = [];
   const tube = (a, b, K, o = {}) => parts.push({
     type: 'tube', a, b, K: K.map(x => x * h), B: o.B || NOB, W: o.W || W0, caps: o.caps || [1, 1],
-    hint: o.hint, color: o.color || C.gi, mat: o.mat || MATS.cloth
+    hint: o.hint, color: o.color || C.gi, mat: o.mat || MATS.cloth, limb: o.limb
   });
   const ball = (at, r, color, mat, R) => parts.push({ type: 'ball', at, r: r.map(x => x * h), color, mat, R });
   const hipM = mid(J[23], J[24]), shM = mid(J[11], J[12]);
@@ -163,9 +163,9 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
   const ja = at(hipM, -0.17, 0, 0), jb = at(shM, -0.035, 0, 0), jL = len(sub(jb, ja));
   const JK = [Math.max(hipW * 1.72, 0.148 * h) / h, 0.112, Math.max(shW * 0.86, 0.14 * h) / h, 0.1];
   const JB = [-0.09, 0.36, 0.09, 0.76], JW = [0.16, 0.2];
-  tube(ja, jb, JK, { B: JB, W: JW, caps: [0.05, 0.62], hint: left });
+  tube(ja, jb, JK, { B: JB, W: JW, caps: [0.05, 0.62], hint: left, limb: 'torso' });
   // across the shoulders: a soft roll joint to joint, so the shoulders slope and round off instead of making corners
-  tube(J[11], J[12], [0.058, 0.082, 0.058, 0.082], { hint: up });
+  tube(J[11], J[12], [0.058, 0.082, 0.058, 0.082], { hint: up, limb: 'torso' });
   // a point on the jacket's front, u metres above the hem and l to your left, raised by lift
   const onFront = (u, l, lift) => {
     const t = Math.max(0, Math.min(1, u * h / jL)), [rx, rz] = profile(JK.map(x => x * h), JB, JW, t);
@@ -209,9 +209,9 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
   ball(hp(0.018, 0, -0.022), [0.082, 0.094, 0.092], C.hair, MATS.hair, HR);
   // arms: a loose sleeve that stops short of the wrist, the forearm and wrist below it, then the hand
   for (const [s, e, w, idx, pk, th] of [[11, 13, 15, 19, 17, 21], [12, 14, 16, 20, 18, 22]]) {
-    const fa = sub(J[w], J[e]);
-    tube(J[s], J[e], [0.068, 0.068, 0.057, 0.057], { B: [0.08, 0.28, 0, 0.5] });
-    tube(J[e], add(J[e], mul(fa, 0.72)), [0.057, 0.057, 0.054, 0.054], { B: [0.05, 0.88, 0, 0.5], W: [0.12, 0.2], caps: [1, 0.22] });
+    const fa = sub(J[w], J[e]), limb = s === 11 ? 'armL' : 'armR'; // limb names are the person's own left and right
+    tube(J[s], J[e], [0.068, 0.068, 0.057, 0.057], { B: [0.08, 0.28, 0, 0.5], limb });
+    tube(J[e], add(J[e], mul(fa, 0.72)), [0.057, 0.057, 0.054, 0.054], { B: [0.05, 0.88, 0, 0.5], W: [0.12, 0.2], caps: [1, 0.22], limb });
     tube(add(J[e], mul(fa, 0.35)), J[w], [0.036, 0.036, 0.028, 0.026], { B: [0.08, 0.15, 0, 0.5], color: C.skin, mat: MATS.skin });
     let kn = mid(J[idx], J[pk]), d = sub(kn, J[w]);
     if (len(d) < 0.03 || len(d) > 0.16) d = mul(norm(fa), 0.08);
@@ -226,9 +226,9 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
   }
   // legs: wide gi trousers that end above the ankle, the bare shin and ankle, then the foot heel to toe
   for (const [hip, k, a, heel, toe] of [[23, 25, 27, 29, 31], [24, 26, 28, 30, 32]]) {
-    const sh = sub(J[a], J[k]);
-    tube(J[hip], J[k], [0.088, 0.088, 0.071, 0.071], { B: [0.04, 0.3, 0, 0.5] });
-    tube(J[k], add(J[k], mul(sh, 0.84)), [0.071, 0.071, 0.067, 0.067], { caps: [1, 0.2] });
+    const sh = sub(J[a], J[k]), limb = hip === 23 ? 'legL' : 'legR';
+    tube(J[hip], J[k], [0.088, 0.088, 0.071, 0.071], { B: [0.04, 0.3, 0, 0.5], limb });
+    tube(J[k], add(J[k], mul(sh, 0.84)), [0.071, 0.071, 0.067, 0.067], { caps: [1, 0.2], limb });
     tube(add(J[k], mul(sh, 0.5)), J[a], [0.044, 0.044, 0.032, 0.032], { B: [0.12, 0.1, 0, 0.5], color: C.skin, mat: MATS.skin });
     const hb = add(J[heel], [0, 0.034 * h, 0]), tt = add(J[toe], [0, 0.02 * h, 0]);
     tube(J[a], add(hb, mul(norm(sub(tt, hb)), 0.035 * h)), [0.033, 0.033, 0.034, 0.034], { color: C.skin, mat: MATS.skin });

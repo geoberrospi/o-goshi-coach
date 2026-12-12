@@ -247,14 +247,17 @@ const FOV = 34 * D2R;
 // Camera for one view: it looks at the middle of everything both bodies do in the played part of the
 // throw and stands back just far enough that every joint of every frame, yours and uke's, fits inside the
 // picture, with a margin. So no step, turn, lean or fall can carry any part out of view, at any width.
-function fitCamera(motion, yw, pt, aspect) {
-  const key = [yw.toFixed(3), pt.toFixed(3), aspect.toFixed(3)].join('|');
+// others: more motions that share this camera (Side by side), so both pictures have the same scale and framing.
+export function fitCamera(motion, yw, pt, aspect, others = []) {
+  const key = [yw.toFixed(3), pt.toFixed(3), aspect.toFixed(3), others.length].join('|');
   motion._fit = motion._fit || new Map();
   if (motion._fit.has(key)) return motion._fit.get(key);
-  const [f0, f1] = motion.range || [0, motion.n - 1];
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   const pts = [];
-  for (let f = f0; f <= f1; f++) for (const J of [motion.J[f], motion.U && motion.U[f]]) { if (!finiteJ(J)) continue; for (const q of J) { pts.push(q); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } } }
+  for (const mo of [motion, ...others]) {
+    const [f0, f1] = mo.range || [0, mo.n - 1];
+    for (let f = f0; f <= f1; f++) for (const J of [mo.J[f], mo.U && mo.U[f]]) { if (!finiteJ(J)) continue; for (const q of J) { pts.push(q); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } } }
+  }
   if (!pts.length) { lo = [-0.5, 0, -0.5]; hi = [0.5, 1.8, 0.5]; }
   const tgt = [(lo[0] + hi[0]) / 2, (Math.max(0, lo[1]) + hi[1]) / 2, (lo[2] + hi[2]) / 2];
   const back = [Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)]; // from the target toward the eye
@@ -274,7 +277,9 @@ function fitCamera(motion, yw, pt, aspect) {
 
 // One moment of the simulation as a scene: camera matrix, floor, shadows and the body's parts. ft is a
 // fractional frame. yaw 45 looks from your front-left (front-right for a left-handed throw). Exported for tests.
-export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtra = 0, left = false } = {}) {
+// others: motions that share the camera (see fitCamera). tint: { limb name: [r, g, b, mix] } colours your limbs
+// (Side by side marks where you drift from the reference).
+export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtra = 0, left = false, others = [], tint = null } = {}) {
   if (!Number.isFinite(ft)) ft = (motion.range || [0])[0];
   if (!(aspect > 0.05 && aspect < 20)) aspect = 1;
   const f0 = Math.max(0, Math.min(motion.n - 1, Math.floor(ft))), f1 = Math.min(motion.n - 1, f0 + 1);
@@ -283,7 +288,7 @@ export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtr
   const UA = motion.U && finiteJ(motion.U[f0]) ? motion.U[f0] : null, UB = motion.U && finiteJ(motion.U[f1]) ? motion.U[f1] : UA;
   const UJ = UA ? lerpJ(UA, UB, Math.max(0, Math.min(1, ft - f0))) : null;
   const yw = (left ? -yaw : yaw) * D2R + yawExtra, pt = pitch * D2R;
-  const cam = fitCamera(motion, yw, pt, aspect), tgt = cam.tgt, dist = cam.dist;
+  const cam = fitCamera(motion, yw, pt, aspect, others), tgt = cam.tgt, dist = cam.dist;
   const eye = [tgt[0] + Math.sin(yw) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(yw) * Math.cos(pt) * dist];
   const VP = mul4(perspective(FOV, aspect, cam.near, cam.far), lookAt(eye, tgt, [0, 1, 0]));
   // key light from your front-left and above (front-right for a left-handed throw, so it looks the same)
@@ -296,7 +301,9 @@ export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtr
   if (UJ) shadows.push(blob(avg([23, 24], UJ), 0.13, 0.8), blob(avg([11, 12], UJ), 0.13, 0.8), blob(avg([27, 28], UJ), 0.1, 0.7), blob(UJ[0], 0.08, 0.6));
   else shadows.push(none, none, none, none);
   const cen = motion.cen || [tgt[0], 0, tgt[2]];
-  return { VP, eye, J, light, near: cam.near, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: UJ ? [1e4, 1e4] : (motion.uke || [0, 0.62]), parts: bodyParts(J, motion.height).filter(partOK),
+  let parts = bodyParts(J, motion.height).filter(partOK);
+  if (tint) parts = parts.map(p => { const k = p.limb && tint[p.limb]; if (!k) return p; const a = k[3]; return { ...p, color: p.color.map((c, i) => c * (1 - a) + k[i] * a) }; });
+  return { VP, eye, J, light, near: cam.near, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: UJ ? [1e4, 1e4] : (motion.uke || [0, 0.62]), parts,
     UJ, ghost: UJ ? bodyParts(UJ, motion.height, UKE_COLORS).filter(partOK) : [], ghostAlpha: UKE_ALPHA };
 }
 export { project };
@@ -343,6 +350,7 @@ export function mountSim(els) {
     if (+els.scrub.value !== f) els.scrub.value = f;
     els.time.textContent = ((f - range[0]) / motion.fps).toFixed(2) + ' s';
     for (const b of els.phases) b.setAttribute('aria-pressed', b.dataset.simph === p);
+    if (els.onTime) els.onTime(t);
   }
   function tick(now) {
     raf = 0;
@@ -393,6 +401,9 @@ export function mountSim(els) {
       return true;
     },
     pause() { setPlaying(false); },
+    // jump to a frame (a beat tapped on the foot map); the map is told even while the 3D view is off screen
+    seek(f) { if (!motion) return; setPlaying(false); t = Math.max(range[0], Math.min(range[1], f)); dirty = true; kick(); if (els.onTime) els.onTime(t); },
+    get time() { return t; },
     get renderer() { return R ? R.kind : null; }
   };
 }

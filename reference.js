@@ -1,10 +1,11 @@
-// Built-in O-goshi reference: a PARAMETRIC skeleton, generated in code from hand-set keyframes.
-// It is not a recording of any person and contains no video. It shows the textbook shape of a
-// right-handed O-goshi: grips, pull (kuzushi), turn in, drop under uke, lift (kake), finish.
-// Body proportions are rough averages; timings and positions are hand-set estimates to tune later.
-// A reference made from an openly licensed clip can replace it through Import in History.
-// Source and licence: written for this app, no video, motion capture, landmarks or other outside data
-// was used or copied, so it carries no outside licence terms.
+// Built-in O-goshi reference: a PARAMETRIC skeleton, generated in code from keyframes.
+// It contains no video and no video frames. It shows a right-handed O-goshi: grips, pull (kuzushi),
+// turn in, drop under uke, lift (kake), finish. Body proportions are rough averages.
+// Source and licence (same as the `source` field at the end of this file): the key poses and timings
+// were derived from the Kodokan x IJF Academy O-goshi video (YouTube yhu1mfy2vJ4), used as a visual
+// reference, with the creator's permission, as a derivative animation for O-Goshi Coach. Only the
+// keyframes written below are in this repository; the video and its frames are not, and must not be added.
+// Another reference made from a licensed clip can replace it through Import in History.
 //
 // Two bodies are generated. Tori (you) is the reference that Coach and Ghost score against; it is
 // stored as ordinary landmark frames, exactly like a tracked rep. Uke (the partner) is generated with
@@ -26,8 +27,8 @@ const DEPTH = 0.057; // half the front-to-back thickness of a trunk in a gi (abo
 // degrees (+ to your left), height above the shoulder line, distance from the torso's centre line]; lp and
 // rp say where each elbow points, in the torso's frame [left, up, back]. At the start both hands hold uke
 // (lw on uke's right sleeve, rw on uke's left lapel); the keys below take over as each hand moves on.
-// lw (hikite) lifts uke's sleeve forward and up in the pull, then draws it tight across your chest and keeps
-// it there to the finish. rw lets go of the lapel as you turn in, goes round uke's right side at belt level,
+// lw (hikite) lifts uke's sleeve forward and up in the pull, then draws it forward and down, tight to your
+// chest (a hand's width off it, elbow down and in), and keeps it there to the finish. rw lets go of the lapel as you turn in, goes round uke's right side at belt level,
 // and stays flat on uke's lower back through the lift. head: how far the head follows the trunk (0 = stays
 // level, 1 = goes all the way with the lean); nod: chin down, degrees; look: head turned left, degrees.
 // Every channel is joined by a smooth curve that keeps moving through the keys (no stop at each key),
@@ -37,11 +38,11 @@ const KEYS = [
   { t: 2.0, yaw: 0, drop: 0, lean: 4, hip: [0, 0], lw: [24, -0.12, 0.27], rw: [-18, -0.1, 0.29], lp: [0.6, -0.8, 0.25], rp: [-0.6, -0.8, 0.25], head: 0.45, nod: 4, look: 0 },
   { t: 2.3, yaw: 4, drop: -0.012, lean: -2, hip: [0, -0.03], lw: [22, 0.06, 0.3], rw: [-20, -0.08, 0.3], lp: [0.7, -0.35, 0.25], rp: [-0.6, -0.7, 0.1], head: 0.45, nod: 2, look: 0 },
   { t: 2.6, yaw: 75, drop: 0.055, lean: 7, hip: [0.01, -0.13], lw: [16, 0.02, 0.24], rw: [-70, -0.21, 0.25], lp: [0.55, -0.6, 0.2], rp: [-0.75, -0.55, 0.02], head: 0.5, nod: 6, look: 10 },
-  { t: 2.85, yaw: 155, drop: 0.115, lean: 17, hip: [0.025, -0.215], lw: [8, -0.09, 0.175], rw: [-125, -0.25, 0.22], lp: [0.45, -0.78, 0.16], rp: [-0.65, -0.62, 0.26], head: 0.7, nod: 13, look: 20 },
-  { t: 3.08, yaw: 182, drop: 0.148, lean: 27, hip: [0.03, -0.248], lw: [2, -0.12, 0.162], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 0.95, nod: 22, look: 28 },
-  { t: 3.25, yaw: 186, drop: 0.155, lean: 32, hip: [0.03, -0.255], lw: [0, -0.135, 0.16], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
-  { t: 3.5, yaw: 189, drop: 0.06, lean: 48, hip: [0.025, -0.248], lw: [6, -0.16, 0.168], rw: [-152, -0.26, 0.2], lp: [0.42, -0.8, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
-  { t: 3.75, yaw: 196, drop: 0.035, lean: 60, hip: [0.0, -0.225], lw: [24, -0.21, 0.19], rw: [-142, -0.26, 0.2], lp: [0.52, -0.7, 0.1], rp: [-0.58, -0.65, 0.3], head: 1, nod: 30, look: 25 },
+  { t: 2.85, yaw: 155, drop: 0.115, lean: 17, hip: [0.025, -0.215], lw: [8, -0.14, 0.135], rw: [-125, -0.25, 0.22], lp: [0.45, -0.78, 0.16], rp: [-0.65, -0.62, 0.26], head: 0.7, nod: 13, look: 20 },
+  { t: 3.08, yaw: 182, drop: 0.148, lean: 27, hip: [0.03, -0.248], lw: [2, -0.165, 0.125], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 0.95, nod: 22, look: 28 },
+  { t: 3.25, yaw: 186, drop: 0.155, lean: 32, hip: [0.03, -0.255], lw: [0, -0.175, 0.12], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.5, yaw: 189, drop: 0.06, lean: 48, hip: [0.025, -0.248], lw: [6, -0.19, 0.125], rw: [-152, -0.26, 0.2], lp: [0.42, -0.8, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.75, yaw: 196, drop: 0.035, lean: 60, hip: [0.0, -0.225], lw: [20, -0.22, 0.14], rw: [-142, -0.26, 0.2], lp: [0.52, -0.7, 0.1], rp: [-0.58, -0.65, 0.3], head: 1, nod: 30, look: 25 },
   { t: 4.15, yaw: 198, drop: 0.085, lean: 52, hip: [-0.025, -0.19], lw: [42, -0.31, 0.25], rw: [-105, -0.28, 0.21], lp: [0.65, -0.65, 0.1], rp: [-0.68, -0.6, 0.12], head: 0.9, nod: 32, look: 15 },
   { t: 4.75, yaw: 198, drop: 0.07, lean: 38, hip: [-0.03, -0.18], lw: [45, -0.37, 0.3], rw: [-60, -0.3, 0.2], lp: [0.7, -0.65, 0.15], rp: [-0.7, -0.7, 0.1], head: 0.7, nod: 30, look: 10 }
 ];
@@ -56,6 +57,10 @@ const LF = [{ t: 0, at: [0.06, -0.085] }, { t: 2.68, at: [0.06, -0.085] }, { t: 
 const RY = [{ t: 0, a: 0 }, { t: 2.37, a: 0 }, { t: 2.6, a: 120 }, { t: 3.1, a: 185 }, { t: 3.8, a: 200 }];
 const LY = [{ t: 0, a: 0 }, { t: 2.36, a: 0 }, { t: 2.68, a: 70 }, { t: 2.72, a: 75 }, { t: 3.0, a: 175 }, { t: 3.8, a: 195 }];
 const END = 4.9;
+// The wrapping hand's box in your trunk's frame (fractions of height from your hip centre): a little to
+// either side of your spine, from just above your hip joints to a hand's width over the belt, and round
+// uke's back no further than uke's lower back.
+export const WRAP = { left: [-0.09, 0.06], up: [0.02, 0.075], back: [0.1, 0.19] };
 const FOOT = { ballToAnkle: 0.085, ankleH: 0.04, ballToHeel: 0.13, ballToToe: 0.035, lift: 0.05 };
 
 // The beats of the throw, in keyframe time. The simulation names them as it plays.
@@ -314,9 +319,22 @@ function pose(t, R) {
   const sleeve = add(mix(startArm.mid, startArm.end, 0.22), mul(norm(sub(startArm.mid, Q[12])), 0.0));
   const around = v => { const a = deg(v[0]); return add(add(sm, mul(tUp, v[1])), add(mul(faceS, v[2] * Math.cos(a)), mul(leftS, v[2] * Math.sin(a)))); };
   const lwT = mix(sleeve, around(curve(K, t, k => k.lw)), ramp(t, 1.98, 2.3));
-  const rwT = relay(t, [[0, () => ukeLapel], [2.52, () => around(curve(K, t, k => k.rw))], [2.97, () => ukeBack, 0.34], [3.9, () => around(curve(K, t, k => k.rw)), 0.4]], 0.24);
+  // The wrapping (right) hand from Drop to the end of the Throw: flat on uke's lower back at belt level,
+  // held in your trunk's frame (left, up the trunk, out of your back). Its height up your trunk is kept in a
+  // belt band and its reach round uke's back is kept close, so uke rising onto your hip never pulls the hand
+  // up: the arm stays low with the elbow down, and the lift comes from your legs and hips, not the arm.
+  const wrapLow = () => {
+    const d = sub(ukeBack, T.hc), q = [dot(d, leftS), dot(d, tUp), dot(d, T.Bk)];
+    q[0] = Math.max(WRAP.left[0], Math.min(WRAP.left[1], q[0])); q[1] = Math.max(WRAP.up[0], Math.min(WRAP.up[1], q[1])); q[2] = Math.max(WRAP.back[0], Math.min(WRAP.back[1], q[2]));
+    return sum(T.hc, mul(leftS, q[0]), mul(tUp, q[1]), mul(T.Bk, q[2]));
+  };
+  const rwT = relay(t, [[0, () => ukeLapel], [2.52, () => around(curve(K, t, k => k.rw))], [2.8, wrapLow, 0.32], [3.9, () => around(curve(K, t, k => k.rw)), 0.4]], 0.24);
   const lArm = armPoints(P, P[11], lwT, local(curve(K, t, k => k.lp)), 13, 15, 17, 19, 21);
-  armPoints(P, P[12], rwT, local(curve(K, t, k => k.rp)), 14, 16, 18, 20, 22);
+  // the wrapping elbow points down at the mat (and out to your right) while the hand is on uke's back,
+  // not back along your trunk, so a bent-over trunk never carries the elbow up above the shoulder
+  const elbowDown = norm(sum(mul(leftS, -0.3), [0, -1, 0], mul(faceS, 0.12)));
+  const rPole = mix(local(curve(K, t, k => k.rp)), elbowDown, ramp(t, 2.7, 3.0) * (1 - ramp(t, 3.85, 4.1)));
+  armPoints(P, P[12], rwT, rPole, 14, 16, 18, 20, 22);
 
   // legs: the foot is placed from its ball; the knee points over the toes
   const leg = (s, hip, fs, k, a, heel, toe) => {
