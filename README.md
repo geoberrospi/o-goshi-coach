@@ -53,12 +53,13 @@ If something fails, open **Engine details** at the bottom of the Pose tracking b
 - **Checks**: pulling hand rises and draws in, hip arm reaches around, step order, hip drop, turn completes, feet set, upright through the turn, plus joint-angle gaps against the reference (time-aligned with DTW) and phase timing. Angles are rounded to 5°, and every threshold is a starting guess listed in `coach.js` `T`.
 - **Ghost**: the reference skeleton, turned to face the way you faced at the start, scaled to your height, and drawn beside or over you. "Matched to you" uses the DTW alignment; "Real time" plays it at its own speed from your first movement.
 - **Tip pictures** (`visuals.js` picks what to show, `tipviz.js` draws it): under each tip, a small looping window cropped to the body part the tip is about (pulling hand, hip arm, hips, feet, trunk or one joint), your skeleton against the gold reference, timed to the frames around the moment the tip is about, with an arrow or line showing the fix. Most are drawn as the camera saw you; turn, hip-arm and feet tips are drawn from above, rebuilt from the 3D landmarks. Timing tips show time bars instead. When the landmarks around that moment are missing or low-confidence, the tip says so instead of drawing a picture. Tap a tip to jump the main replay to that moment.
-- **Proper throw simulation** (`mannequin.js` builds the motion, `sim3d.js` draws it with plain WebGL): the reference throw on a 3D judoka in a white gi (jacket, crossed lapels, sleeves, trousers, dark belt) built from smooth tapered shapes with soft shading and a contact shadow on the mat, moved only by the reference's 3D landmarks. The landmarks are centred on the hips, so the step forward is rebuilt by keeping the planted foot still from frame to frame. Play, pause, scrub, 1×, ½× and ¼×, phase buttons, four views, drag sideways to walk around it. It is mirrored when Throwing side is Left. If WebGL is off, a flat drawing of the same body is shown.
-- **Reference**: the built-in reference is a parametric O-goshi generated from hand-set keyframes (`reference.js`). It is not a recording of anyone. You can import another reference as JSON; it must name its license in `source.license`.
+- **Proper throw simulation** (`mannequin.js` builds the motion, `sim3d.js` draws it with plain WebGL): the reference throw on a 3D judoka in a white gi (jacket, crossed lapels, sleeves, trousers, dark belt) built from smooth tapered shapes with soft shading and a contact shadow on the mat, moved only by the reference's 3D landmarks. The landmarks are centred on the hips, so the step forward is rebuilt by keeping the planted foot's contact point (heel or ball) still from frame to frame. The camera is fitted to every frame of the throw for each view and screen shape, so the whole body stays in view through the turn; the mat never draws over the body, and a frame with bad numbers is replaced by the nearest good one. Play, pause, scrub, 1×, ½× and ¼×, phase buttons, four views, drag sideways to walk around it. It is mirrored when Throwing side is Left. If WebGL is off, a flat drawing of the same body is shown.
+- **Reference**: the built-in reference is a parametric O-goshi generated from hand-set keyframes (`reference.js`). It is not a recording of anyone, and no video, motion capture or outside landmark data was used to make it. The keys are joined by smooth curves that keep moving through each key; lean, hip drop and weight shift follow springs, so they lag, settle and follow through; hips turn slightly before the shoulders; the head stays steadier than the trunk and looks into the turn; hands move around the torso on O-goshi grip paths (pulling hand lifts and stays in front, hip hand wraps round to the belt behind uke); feet are planted and pivot on the ball with the heel up. You can import another reference as JSON; it must name its license in `source.license`.
+- **Future reference from a real clip**: a cleaned skeleton JSON made with MediaPipe from an openly licensed clip (record its source and license in `source`) can be imported in History and used as the Ghost and Coach reference. Only the derived landmarks go in the JSON, never the video. Nothing here needs your own video.
 
 ## Tests
 
-`node --test tests/coach.test.mjs tests/visuals.test.mjs tests/sim.test.mjs tests/layout.test.mjs` runs the scoring, tip-picture, simulation and layout tests on synthetic reps (Node 20 or newer, no packages needed).
+`node --test tests/*.test.mjs` runs the scoring, tip-picture, simulation, motion (visibility, smoothness, foot planting, arm paths) and layout tests on synthetic reps (Node 20 or newer, no packages needed).
 
 ## Build order
 
@@ -69,7 +70,8 @@ If something fails, open **Engine details** at the bottom of the Pose tracking b
 5. History (skeleton-only reps kept on the device): done
 6. Static host, offline PWA, live camera: done
 7. Tip pictures, proper throw simulation, one-state phone layout: done (0.4)
-8. Judoka-looking simulation body, phone layout polish, offline system fonts: this version (0.5)
+8. Judoka-looking simulation body, phone layout polish, offline system fonts: done (0.5)
+9. Smooth throw motion, O-goshi arm paths, body always in view during the turn: this version (0.6)
 
 ## Credits
 

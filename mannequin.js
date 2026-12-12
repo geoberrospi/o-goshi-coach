@@ -49,19 +49,27 @@ export function buildMotion(frames, fps, opts = {}) {
   const L = [P[startF][23][0] - P[startF][24][0] + P[startF][11][0] - P[startF][12][0], P[startF][23][2] - P[startF][24][2] + P[startF][11][2] - P[startF][12][2]];
   const a = -Math.atan2(L[1], L[0]), c = Math.cos(a), s = Math.sin(a);
   for (const fr of P) for (const q of fr) { const x = q[0] * c - q[2] * s, z = q[0] * s + q[2] * c; q[0] = x; q[2] = z; }
-  // 4. restore the hips' travel: the planted foot (lower, and moving less against the hips) stays put
+  // 4. restore the hips' travel: the planted foot (lower, and moving less against the hips) stays put.
+  // The part of that foot touching the mat is what stays: the ball when the heel is up (turning on the
+  // ball is normal in a throw), the heel when the toes are up. Using the whole foot would let a pivot
+  // drag the body sideways, which reads as sliding.
+  const contact = (fr, side) => {
+    const [, heel, toe] = FEET[side], h = fr[heel], t = fr[toe];
+    if (h[1] - t[1] < -0.008) return [h[0], h[2]];
+    return [t[0] + (h[0] - t[0]) * 0.21, t[2] + (h[2] - t[2]) * 0.21]; // the ball: a fifth of the way from toe tip to heel
+  };
   const root = [[0, 0]], planted = [0];
   for (let f = 1; f < n; f++) {
     const prev = P[f - 1], cur = P[f];
     const floor = Math.min(...[29, 30, 31, 32].map(i => cur[i][1]));
     let best = 0, bestScore = Infinity;
     for (let side = 0; side < 2; side++) {
-      const h = Math.min(...FEET[side].map(i => cur[i][1])) - floor;
-      const m0 = hmean(prev, FEET[side]), m1 = hmean(cur, FEET[side]);
-      const score = h + 2 * Math.hypot(m1[0] - m0[0], m1[1] - m0[1]);
+      const h = Math.min(...FEET[side].slice(1).map(i => cur[i][1])) - floor;
+      const m0 = contact(prev, side), m1 = contact(cur, side);
+      const score = 4 * h + 2 * Math.hypot(m1[0] - m0[0], m1[1] - m0[1]);
       if (score < bestScore) { bestScore = score; best = side; }
     }
-    const m0 = hmean(prev, FEET[best]), m1 = hmean(cur, FEET[best]);
+    const m0 = contact(prev, best), m1 = contact(cur, best);
     root.push([root[f - 1][0] - (m1[0] - m0[0]), root[f - 1][1] - (m1[1] - m0[1])]);
     planted.push(best);
   }
@@ -78,6 +86,7 @@ export function stageMotion(m, range) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let f = range[0]; f <= range[1]; f++) { const r = m.root[f]; x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[0]); z0 = Math.min(z0, r[1]); z1 = Math.max(z1, r[1]); }
   m.cen = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
+  m.range = range; m._fit = null; // sim3d.js frames the camera on this part of the throw
   m.uke = [m.root[range[0]][0], m.root[range[0]][1] + 0.95]; // you face +z at the start; your back meets uke at the end
   return m;
 }

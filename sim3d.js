@@ -4,7 +4,7 @@
 import { buildMotion, bodyParts, basisAlong, phaseAt, phaseStarts, playRange, stageMotion } from './mannequin.js';
 
 const D2R = Math.PI / 180;
-const VIEWS = { angle: { yaw: 45, pitch: 14 }, side: { yaw: 90, pitch: 8 }, front: { yaw: 0, pitch: 8 }, above: { yaw: 30, pitch: 62 } };
+export const VIEWS = { angle: { yaw: 45, pitch: 14 }, side: { yaw: 90, pitch: 8 }, front: { yaw: 0, pitch: 8 }, above: { yaw: 30, pitch: 62 } };
 
 /* ---------- small matrix helpers (column-major, as WebGL wants) ---------- */
 function perspective(fy, aspect, near, far) {
@@ -93,7 +93,11 @@ void main() {
 }`;
 // Lighting: one warm key light from your front and above, cool sky and blue-mat bounce, a little darkening
 // near the floor, a soft shine on skin and belt, a faint cool rim. The mat gets soft shadows under the body.
-const FS = `precision mediump float;
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 uniform vec3 uColor; uniform vec2 uMat; uniform float uFMode; uniform vec3 uEye; uniform vec3 uL; uniform vec3 uCen; uniform float uFloorR;
 uniform vec4 uSh[8]; uniform vec2 uUke;
 varying vec3 vN; varying vec3 vW; varying vec2 vF;
@@ -124,9 +128,9 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-function makeGL(canvas) {
+export function makeGL(canvas) {
   let gl = null;
-  try { gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'low-power' }) || canvas.getContext('experimental-webgl'); } catch (_) { gl = null; }
+  try { gl = canvas.getContext('webgl', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'low-power' }) || canvas.getContext('experimental-webgl'); } catch (_) { gl = null; }
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const prog = gl.createProgram();
@@ -142,7 +146,10 @@ function makeGL(canvas) {
     return { pb, nb, ib, n: m.I.length };
   };
   const meshes = { tube: upload(capsuleMesh()), ball: upload(sphereMesh()), disc: upload(discMesh()) };
-  gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN); gl.enable(gl.DEPTH_TEST);
+  gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
+  // Nothing is ever culled: every part is drawn from both sides, so no turn of the body can hide it.
+  const state = () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); };
+  state();
   let bound = null;
   const bind = m => { if (bound === m) return; bound = m; gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); };
   const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -150,15 +157,17 @@ function makeGL(canvas) {
   return {
     kind: 'webgl',
     draw(scene) {
+      if (gl.isContextLost && gl.isContextLost()) return false;
       const W = canvas.width, H = canvas.height;
-      bound = null;
+      bound = null; state();
       gl.viewport(0, 0, W, H); gl.clearColor(0.035, 0.05, 0.13, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uVP, false, new Float32Array(scene.VP)); gl.uniform3fv(U.uEye, scene.eye); gl.uniform3fv(U.uL, scene.light);
       // floor, with soft shadows under the body and a ring where uke stands
       gl.uniform1f(U.uMode, 2); gl.uniform1f(U.uFMode, 2); gl.uniform3fv(U.uCen, scene.cen); gl.uniform1f(U.uFloorR, scene.floorR); gl.uniform1f(U.uLen, scene.floorR);
       gl.uniformMatrix3fv(U.uR, false, I3); gl.uniform3fv(U.uT, [scene.cen[0], 0, scene.cen[2]]);
       gl.uniform4fv(U.uSh, scene.shadows.flat()); gl.uniform2fv(U.uUke, scene.uke);
-      bind(meshes.disc); gl.drawElements(gl.TRIANGLES, meshes.disc.n, gl.UNSIGNED_SHORT, 0);
+      // the mat never hides the body: it is drawn first and leaves the depth buffer empty
+      gl.depthMask(false); bind(meshes.disc); gl.drawElements(gl.TRIANGLES, meshes.disc.n, gl.UNSIGNED_SHORT, 0); gl.depthMask(true);
       for (const p of scene.parts) {
         gl.uniform3fv(U.uColor, p.color); gl.uniform2fv(U.uMat, p.mat);
         if (p.type === 'ball') {
@@ -173,6 +182,7 @@ function makeGL(canvas) {
           bind(meshes.tube); gl.drawElements(gl.TRIANGLES, meshes.tube.n, gl.UNSIGNED_SHORT, 0);
         }
       }
+      return true;
     }
   };
 }
@@ -201,24 +211,62 @@ export function make2D(canvas) {
   };
 }
 
+const finiteJ = J => J && J.every(q => q && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Number.isFinite(q[2]));
+// The nearest frame with all its joints finite, so one bad frame shows the body as it was, never a blank.
+function goodFrame(motion, f) {
+  for (let k = 0; k < motion.n; k++) for (const g of [f - k, f + k]) if (g >= 0 && g < motion.n && finiteJ(motion.J[g])) return motion.J[g];
+  return null;
+}
+const partOK = p => (p.type === 'ball' ? [p.at, p.r] : [p.a, p.b, p.K, p.B, p.W, p.caps]).every(v => v && v.every(Number.isFinite)) && (p.type === 'ball' || Math.hypot(...sub(p.b, p.a)) >= 1e-4);
+const FOV = 34 * D2R;
+// Camera for one view: it looks at the middle of everything the body does in the played part of the
+// throw and stands back just far enough that every joint of every frame fits inside the picture, with a
+// margin. So no step, turn or lean can carry any part out of view, at any width of picture.
+function fitCamera(motion, yw, pt, aspect) {
+  const key = [yw.toFixed(3), pt.toFixed(3), aspect.toFixed(3)].join('|');
+  motion._fit = motion._fit || new Map();
+  if (motion._fit.has(key)) return motion._fit.get(key);
+  const [f0, f1] = motion.range || [0, motion.n - 1];
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const pts = [];
+  for (let f = f0; f <= f1; f++) { const J = motion.J[f]; if (!finiteJ(J)) continue; for (const q of J) { pts.push(q); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } } }
+  if (!pts.length) { lo = [-0.5, 0, -0.5]; hi = [0.5, 1.8, 0.5]; }
+  const tgt = [(lo[0] + hi[0]) / 2, (Math.max(0, lo[1]) + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const back = [Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)]; // from the target toward the eye
+  const right = norm(cross([0, 1, 0], back)), upv = cross(back, right);
+  const fv = 1 / Math.tan(FOV / 2), fh = fv / aspect, margin = 0.86, pad = 0.12; // pad: the body's thickness round each joint
+  let dist = 1;
+  for (const q of pts.length ? pts : [lo, hi]) {
+    const d = sub(q, tgt), x = Math.abs(dot(d, right)) + pad, y = Math.abs(dot(d, upv)) + pad, z = dot(d, back);
+    dist = Math.max(dist, z + x * fh / margin, z + y * fv / margin);
+  }
+  let zmax = 0; for (const q of pts) zmax = Math.max(zmax, dot(sub(q, tgt), back));
+  const out = { tgt, dist, near: Math.max(0.05, (dist - zmax - pad) * 0.4), far: dist + 30 };
+  if (motion._fit.size > 64) motion._fit.clear();
+  motion._fit.set(key, out);
+  return out;
+}
+
 // One moment of the simulation as a scene: camera matrix, floor, shadows and the body's parts. ft is a
 // fractional frame. yaw 45 looks from your front-left (front-right for a left-handed throw). Exported for tests.
 export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtra = 0, left = false } = {}) {
+  if (!Number.isFinite(ft)) ft = (motion.range || [0])[0];
+  if (!(aspect > 0.05 && aspect < 20)) aspect = 1;
   const f0 = Math.max(0, Math.min(motion.n - 1, Math.floor(ft))), f1 = Math.min(motion.n - 1, f0 + 1);
-  const J = lerpJ(motion.J[f0], motion.J[f1], Math.max(0, ft - f0));
-  const fy = 34 * D2R, half = Math.tan(fy / 2);
-  const dist = Math.max(1.2 / half, 1.25 / (half * aspect)) + 0.5;
+  const A = finiteJ(motion.J[f0]) ? motion.J[f0] : goodFrame(motion, f0), B = finiteJ(motion.J[f1]) ? motion.J[f1] : A;
+  const J = lerpJ(A, B, Math.max(0, Math.min(1, ft - f0)));
   const yw = (left ? -yaw : yaw) * D2R + yawExtra, pt = pitch * D2R;
-  const cen = motion.cen || [0, 0, 0], tgt = [cen[0], motion.height * 0.5, cen[2]];
+  const cam = fitCamera(motion, yw, pt, aspect), tgt = cam.tgt, dist = cam.dist;
   const eye = [tgt[0] + Math.sin(yw) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(yw) * Math.cos(pt) * dist];
-  const VP = mul4(perspective(fy, aspect, 0.1, 40), lookAt(eye, tgt, [0, 1, 0]));
+  const VP = mul4(perspective(FOV, aspect, cam.near, cam.far), lookAt(eye, tgt, [0, 1, 0]));
   // key light from your front-left and above (front-right for a left-handed throw, so it looks the same)
   const light = norm([left ? -0.5 : 0.5, 0.82, 0.3]);
   // soft shadows: each blob is a body point pushed along the light onto the mat, wider and fainter the higher it is
   const avg = ids => ids.reduce((s, i) => [s[0] + J[i][0] / ids.length, s[1] + J[i][1] / ids.length, s[2] + J[i][2] / ids.length], [0, 0, 0]);
-  const blob = (p, r0, k = 1) => [p[0] - 0.35 * light[0] / light[1] * p[1], p[2] - 0.35 * light[2] / light[1] * p[1], r0 + 0.14 * p[1], k / (1 + 1.2 * p[1])];
+  const blob = (p, r0, k = 1) => [p[0] - 0.35 * light[0] / light[1] * p[1], p[2] - 0.35 * light[2] / light[1] * p[1], r0 + 0.14 * Math.max(0, p[1]), k / (1 + 1.2 * Math.max(0, p[1]))];
   const shadows = [blob(avg([29, 31]), 0.085, 1.5), blob(avg([30, 32]), 0.085, 1.5), blob(J[25], 0.08), blob(J[26], 0.08), blob(avg([23, 24]), 0.12), blob(avg([11, 12]), 0.12), blob(J[0], 0.08), blob(avg([15, 16]), 0.06)];
-  return { VP, eye, J, light, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: motion.uke || [0, 0.62], parts: bodyParts(J, motion.height) };
+  const cen = motion.cen || [tgt[0], 0, tgt[2]];
+  return { VP, eye, J, light, near: cam.near, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: motion.uke || [0, 0.62], parts: bodyParts(J, motion.height).filter(partOK) };
 }
 export { project };
 
@@ -228,13 +276,25 @@ export function mountSim(els) {
   let R = null, motion = null, ph = null, left = false, range = [0, 0], t = 0, playing = false, rate = 0.5, raf = 0, last = 0, holdUntil = 0;
   let view = { ...VIEWS.angle }, visible = false, dirty = true, yawExtra = 0;
   const cv = els.canvas;
+  let fails = 0, lost = false;
+  // A lost GPU context (Safari drops it when memory is short or the tab is in the background) is
+  // waited out and rebuilt, instead of leaving a blank or half-drawn body on screen.
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; els.note.textContent = 'The 3D view is paused while the phone frees memory. It comes back by itself.'; }, false);
+  cv.addEventListener('webglcontextrestored', () => { lost = false; R = null; fails = 0; els.note.textContent = ''; dirty = true; kick(); }, false);
   function ensure() {
     if (R) return R;
     try { R = makeGL(cv); } catch (e) { R = null; els.note.textContent = 'The 3D view could not start (' + (e.message || e) + '), so a flat version is shown.'; }
     if (!R) R = make2D(cv);
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); }, false);
-    cv.addEventListener('webglcontextrestored', () => { R = null; ensure(); dirty = true; kick(); }, false);
     return R;
+  }
+  function paint(scene) {
+    const r = ensure();
+    if (!r || lost) return;
+    try { r.draw(scene); fails = 0; }
+    catch (e) {
+      // one bad draw must not stop the player; after a few in a row, say so plainly
+      if (++fails === 3) els.note.textContent = 'The 3D view had trouble drawing this frame (' + (e.message || e) + '). Try another view or reload the page.';
+    }
   }
   function size() {
     const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
@@ -243,7 +303,7 @@ export function mountSim(els) {
   const sceneAt = ft => sceneFor(motion, ft, { aspect: cv.width / cv.height, yaw: view.yaw, pitch: view.pitch, yawExtra, left });
   function render() {
     if (!motion || !visible) return;
-    size(); ensure().draw(sceneAt(t)); dirty = false;
+    size(); paint(sceneAt(t)); dirty = false;
     const f = Math.round(t), p = phaseAt(f, ph);
     els.phase.textContent = p || '';
     els.phase.hidden = !p;

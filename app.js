@@ -9,7 +9,7 @@ import { cueVisual, keyMs } from './visuals.js';
 import { drawTip } from './tipviz.js';
 import { mountSim } from './sim3d.js';
 
-const APP_VERSION = '0.5';
+const APP_VERSION = '0.6';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
 let fps = 30, auto = true, cur = 0, total = 1, url = null, pending = null, seeking = false, dragging = false;
