@@ -332,7 +332,7 @@ function pose(t, R) {
   const lArm = armPoints(P, P[11], lwT, local(curve(K, t, k => k.lp)), 13, 15, 17, 19, 21);
   // the wrapping elbow points down at the mat (and out to your right) while the hand is on uke's back,
   // not back along your trunk, so a bent-over trunk never carries the elbow up above the shoulder
-  const elbowDown = norm(sum(mul(leftS, -0.3), [0, -1, 0], mul(faceS, 0.12)));
+  const elbowDown = norm(sum(mul(leftS, -0.75), [0, -0.85, 0], mul(T.backS, 0.35)));
   const rPole = mix(local(curve(K, t, k => k.rp)), elbowDown, ramp(t, 2.7, 3.0) * (1 - ramp(t, 3.85, 4.1)));
   armPoints(P, P[12], rwT, rPole, 14, 16, 18, 20, 22);
 
