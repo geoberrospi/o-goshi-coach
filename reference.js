@@ -37,14 +37,14 @@ const KEYS = [
   { t: 0.0, yaw: 0, drop: 0, lean: 4, hip: [0, 0], lw: [24, -0.12, 0.27], rw: [-18, -0.1, 0.29], lp: [0.6, -0.8, 0.25], rp: [-0.6, -0.8, 0.25], head: 0.45, nod: 4, look: 0 },
   { t: 2.0, yaw: 0, drop: 0, lean: 4, hip: [0, 0], lw: [24, -0.12, 0.27], rw: [-18, -0.1, 0.29], lp: [0.6, -0.8, 0.25], rp: [-0.6, -0.8, 0.25], head: 0.45, nod: 4, look: 0 },
   { t: 2.3, yaw: 4, drop: -0.012, lean: -2, hip: [0, -0.03], lw: [22, 0.06, 0.3], rw: [-20, -0.08, 0.3], lp: [0.7, -0.35, 0.25], rp: [-0.6, -0.7, 0.1], head: 0.45, nod: 2, look: 0 },
-  { t: 2.6, yaw: 75, drop: 0.055, lean: 7, hip: [0.01, -0.13], lw: [16, 0.02, 0.24], rw: [-70, -0.21, 0.25], lp: [0.55, -0.6, 0.2], rp: [-0.75, -0.55, 0.02], head: 0.5, nod: 6, look: 10 },
-  { t: 2.85, yaw: 155, drop: 0.115, lean: 17, hip: [0.025, -0.215], lw: [8, -0.14, 0.135], rw: [-125, -0.25, 0.22], lp: [0.45, -0.78, 0.16], rp: [-0.65, -0.62, 0.26], head: 0.7, nod: 13, look: 20 },
+  { t: 2.6, yaw: 75, drop: 0.055, lean: 8, hip: [0.01, -0.11], lw: [16, 0.02, 0.24], rw: [-70, -0.21, 0.25], lp: [0.55, -0.6, 0.2], rp: [-0.75, -0.55, 0.02], head: 0.5, nod: 6, look: 10 },
+  { t: 2.85, yaw: 155, drop: 0.115, lean: 16, hip: [0.025, -0.215], lw: [8, -0.14, 0.135], rw: [-125, -0.25, 0.22], lp: [0.45, -0.78, 0.16], rp: [-0.65, -0.62, 0.26], head: 0.7, nod: 13, look: 20 },
   { t: 3.08, yaw: 182, drop: 0.148, lean: 27, hip: [0.03, -0.248], lw: [2, -0.165, 0.125], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 0.95, nod: 22, look: 28 },
-  { t: 3.25, yaw: 186, drop: 0.155, lean: 32, hip: [0.03, -0.255], lw: [0, -0.175, 0.12], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
-  { t: 3.5, yaw: 189, drop: 0.06, lean: 48, hip: [0.025, -0.248], lw: [6, -0.19, 0.125], rw: [-152, -0.26, 0.2], lp: [0.42, -0.8, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.25, yaw: 184, drop: 0.155, lean: 32, hip: [0.03, -0.255], lw: [0, -0.175, 0.12], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.5, yaw: 194, drop: 0.06, lean: 48, hip: [0.025, -0.248], lw: [6, -0.19, 0.125], rw: [-152, -0.26, 0.2], lp: [0.42, -0.8, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
   { t: 3.75, yaw: 196, drop: 0.035, lean: 60, hip: [0.0, -0.225], lw: [20, -0.22, 0.14], rw: [-142, -0.26, 0.2], lp: [0.52, -0.7, 0.1], rp: [-0.58, -0.65, 0.3], head: 1, nod: 30, look: 25 },
-  { t: 4.15, yaw: 198, drop: 0.085, lean: 52, hip: [-0.025, -0.19], lw: [42, -0.31, 0.25], rw: [-105, -0.28, 0.21], lp: [0.65, -0.65, 0.1], rp: [-0.68, -0.6, 0.12], head: 0.9, nod: 32, look: 15 },
-  { t: 4.75, yaw: 198, drop: 0.07, lean: 38, hip: [-0.03, -0.18], lw: [45, -0.37, 0.3], rw: [-60, -0.3, 0.2], lp: [0.7, -0.65, 0.15], rp: [-0.7, -0.7, 0.1], head: 0.7, nod: 30, look: 10 }
+  { t: 4.15, yaw: 198, drop: 0.07, lean: 52, hip: [-0.02, -0.18], lw: [42, -0.31, 0.25], rw: [-105, -0.28, 0.21], lp: [0.65, -0.65, 0.1], rp: [-0.68, -0.6, 0.12], head: 0.9, nod: 32, look: 15 },
+  { t: 4.75, yaw: 198, drop: 0.055, lean: 24, hip: [-0.025, -0.17], lw: [45, -0.37, 0.3], rw: [-60, -0.3, 0.2], lp: [0.7, -0.65, 0.15], rp: [-0.7, -0.7, 0.1], head: 0.7, nod: 30, look: 10 }
 ];
 // Feet: where the ball of each foot is on the mat [x, z]. The right foot steps across in front of you,
 // between uke's feet, landing turned in; the left foot swings back beside it, also inside uke's feet, a
@@ -60,8 +60,8 @@ const END = 4.9;
 // The wrapping hand's box in your trunk's frame (fractions of height from your hip centre): a little to
 // either side of your spine, from just above your hip joints to a hand's width over the belt, and round
 // uke's back no further than uke's lower back.
-export const WRAP = { left: [-0.09, 0.06], up: [0.02, 0.075], back: [0.1, 0.19] };
-const FOOT = { ballToAnkle: 0.085, ankleH: 0.04, ballToHeel: 0.13, ballToToe: 0.035, lift: 0.05 };
+export const WRAP = { left: [-0.12, 0.02], up: [0.02, 0.075], back: [0.13, 0.19] };
+const FOOT = { ballToAnkle: 0.085, ankleH: 0.04, ballToHeel: 0.105, ballToToe: 0.025, lift: 0.05 };
 
 // The beats of the throw, in keyframe time. The simulation names them as it plays.
 export const BEATS = [
@@ -90,9 +90,9 @@ const tilt = (a, side = 0) => { a = deg(a); side = deg(side); return { U: [Math.
 // uke's chest, in the same frame. Uke tips over your back toward your left, goes head down beside your
 // left hip with the legs over your back (the throw), and from there falls round to land in front of you.
 const AK = [
-  { t: 2.95, p: [0.025, 0.115, 0.112], ...tilt(4) },
-  { t: 3.12, p: [0.03, 0.118, 0.112], ...tilt(5) },
-  { t: 3.3, p: [0.03, 0.118, 0.112], ...tilt(6) },
+  { t: 2.95, p: [0.01, 0.075, 0.105], ...tilt(-10) },
+  { t: 3.12, p: [0.01, 0.078, 0.105], ...tilt(-12) },
+  { t: 3.3, p: [0.01, 0.08, 0.105], ...tilt(-14) },
   { t: 3.52, p: [0.035, 0.145, 0.118], U: [0.35, 0.93, -0.05], F: [-0.05, 0, -1] },
   { t: 3.68, p: [0.0, 0.155, 0.132], U: [0.85, 0.5, 0], F: [0, 0, -1] },
   { t: 3.82, p: [0.06, 0.16, 0.145], U: [0.75, -0.3, -0.35], F: [-0.4, -0.2, -0.9] },
