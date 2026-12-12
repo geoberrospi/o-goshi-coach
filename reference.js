@@ -60,7 +60,7 @@ const END = 4.9;
 // The wrapping hand's box in your trunk's frame (fractions of height from your hip centre): a little to
 // either side of your spine, from just above your hip joints to a hand's width over the belt, and round
 // uke's back no further than uke's lower back.
-export const WRAP = { left: [0.0, 0.06], up: [0.03, 0.08], back: [0.16, 0.2] };
+export const WRAP = { left: [-0.02, 0.03], up: [0.03, 0.08], back: [0.13, 0.16] };
 const FOOT = { ballToAnkle: 0.085, ankleH: 0.04, ballToHeel: 0.105, ballToToe: 0.025, lift: 0.05 };
 
 // The beats of the throw, in keyframe time. The simulation names them as it plays.

@@ -11,7 +11,7 @@ import { mountSim } from './sim3d.js';
 import { footModel, mountFootMap } from './footmap.js';
 import { mountCompare } from './compare.js';
 
-const APP_VERSION = '0.9.6';
+const APP_VERSION = '0.9.7';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
 
