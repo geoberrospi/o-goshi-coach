@@ -22,7 +22,7 @@ test('the header leaves room for the iPhone status bar', () => {
 
 test('the service worker caches every app file and the deploy copies them', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), wf = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
-  for (const f of ['app.js', 'coach.js', 'reference.js', 'store.js', 'visuals.js', 'tipviz.js', 'mannequin.js', 'sim3d.js']) {
+  for (const f of ['app.js', 'coach.js', 'reference.js', 'store.js', 'visuals.js', 'tipviz.js', 'mannequin.js', 'sim3d.js', 'footmap.js', 'compare.js']) {
     assert.ok(sw.includes("'" + f + "'") || sw.includes('"' + f + '"') || sw.includes('./' + f), 'sw.js caches ' + f);
     assert.ok(wf.includes(' ' + f), 'pages.yml copies ' + f);
   }
@@ -70,4 +70,17 @@ test('tap targets are at least 44 px and the page loads nothing from other sites
   }
   assert.ok(!/(href|src)="https?:/.test(html), 'no third-party fonts or scripts');
   assert.match(html, /\.tv\{[^}]*max-width:560px/);
+});
+
+test('Simulation tab: reference or Side by side, and the foot map under both, with phone-safe sizes', () => {
+  const at = id => { const i = html.indexOf('id="' + id + '"'); assert.ok(i > 0, id); return i; };
+  const sim = html.slice(at('simCard'), at('histCard'));
+  for (const k of ['data-simmode="ref"', 'data-simmode="pair"', 'id="simRef"', 'id="simPair"', 'id="cmpU"', 'id="cmpR"', 'id="cmpScrub"', 'id="footCv"', 'id="footBeats"', 'id="footInfo"']) assert.ok(sim.includes(k), k);
+  // the two pictures stack on a phone held upright and sit side by side in landscape, each kept short enough to leave the controls on screen
+  assert.match(html, /\.pairv \.simv\{aspect-ratio:4\/3;max-height:31svh/);
+  assert.match(html, /@media \(orientation:landscape\)\{\.pairv\{[^}]*grid-template-columns:1fr 1fr/);
+  assert.match(html, /\.footmap canvas\{[^}]*aspect-ratio:1\/1;max-height:46svh/);
+  // beat chips on the map and the tip's "Side by side at this moment" button are full tap targets
+  assert.match(html, /\.footmap \.beats \.chip\{min-height:44px/);
+  assert.match(html, /\.cues \.tipx\{[^}]*min-height:44px/);
 });
