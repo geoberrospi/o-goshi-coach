@@ -1,3 +1,3 @@
-# Handoff: O-Goshi Coach 0.9.5
+# Handoff: O-Goshi Coach 0.9.6
 
-Wrapping wrist moved behind uke to lower back, not front of stomach/flank.
+Wrapping fingers point across uke lower back, palm flat, not jutting past flank.

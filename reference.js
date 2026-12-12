@@ -335,6 +335,8 @@ function pose(t, R) {
   const elbowDown = norm(sum(mul(leftS, -0.9), [0, -0.9, 0], mul(T.backS, 0.45)));
   const rPole = mix(local(curve(K, t, k => k.rp)), elbowDown, ramp(t, 2.7, 3.0) * (1 - ramp(t, 3.85, 4.1)));
   armPoints(P, P[12], rwT, rPole, 14, 16, 18, 20, 22);
+  const wrapAmt = ramp(t, 2.7, 3.0) * (1 - ramp(t, 3.85, 4.1));
+  if (wrapAmt > 0) { const fd = norm(sum(mul(leftS, 1), mul(T.Bk, -0.15))); P[20] = mix(P[20], add(P[16], mul(fd, 0.075)), wrapAmt); P[18] = mix(P[18], add(add(P[16], mul(fd, 0.065)), [0, -0.015, 0]), wrapAmt); P[22] = mix(P[22], add(add(P[16], mul(fd, 0.035)), [0, 0.02, 0]), wrapAmt); }
 
   // legs: the foot is placed from its ball; the knee points over the toes
   const leg = (s, hip, fs, k, a, heel, toe) => {
