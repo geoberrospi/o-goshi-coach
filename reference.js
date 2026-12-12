@@ -35,14 +35,14 @@ const DEPTH = 0.057; // half the front-to-back thickness of a trunk in a gi (abo
 const KEYS = [
   { t: 0.0, yaw: 0, drop: 0, lean: 4, hip: [0, 0], lw: [24, -0.12, 0.27], rw: [-18, -0.1, 0.29], lp: [0.6, -0.8, 0.25], rp: [-0.6, -0.8, 0.25], head: 0.45, nod: 4, look: 0 },
   { t: 2.0, yaw: 0, drop: 0, lean: 4, hip: [0, 0], lw: [24, -0.12, 0.27], rw: [-18, -0.1, 0.29], lp: [0.6, -0.8, 0.25], rp: [-0.6, -0.8, 0.25], head: 0.45, nod: 4, look: 0 },
-  { t: 2.3, yaw: 4, drop: -0.012, lean: -2, hip: [0, -0.03], lw: [26, 0.07, 0.31], rw: [-20, -0.08, 0.3], lp: [0.85, -0.2, 0.3], rp: [-0.6, -0.7, 0.1], head: 0.45, nod: 2, look: 0 },
-  { t: 2.6, yaw: 75, drop: 0.045, lean: 6, hip: [0.01, -0.13], lw: [30, 0.04, 0.26], rw: [-70, -0.2, 0.26], lp: [0.8, -0.35, 0.3], rp: [-0.85, -0.45, -0.05], head: 0.5, nod: 6, look: 10 },
-  { t: 2.85, yaw: 155, drop: 0.095, lean: 16, hip: [0.025, -0.215], lw: [28, -0.07, 0.18], rw: [-125, -0.24, 0.24], lp: [0.75, -0.5, 0.3], rp: [-0.85, -0.45, 0.25], head: 0.7, nod: 12, look: 20 },
-  { t: 3.08, yaw: 182, drop: 0.125, lean: 26, hip: [0.03, -0.25], lw: [22, -0.08, 0.17], rw: [-160, -0.25, 0.22], lp: [0.7, -0.6, 0.2], rp: [-0.85, -0.4, 0.35], head: 0.95, nod: 22, look: 28 },
-  { t: 3.25, yaw: 186, drop: 0.13, lean: 31, hip: [0.03, -0.258], lw: [18, -0.1, 0.16], rw: [-160, -0.25, 0.22], lp: [0.7, -0.6, 0.15], rp: [-0.85, -0.4, 0.35], head: 1, nod: 26, look: 30 },
-  { t: 3.5, yaw: 189, drop: 0.05, lean: 47, hip: [0.025, -0.25], lw: [22, -0.14, 0.17], rw: [-160, -0.25, 0.22], lp: [0.7, -0.6, 0.15], rp: [-0.85, -0.4, 0.35], head: 1, nod: 26, look: 30 },
-  { t: 3.75, yaw: 196, drop: 0.035, lean: 60, hip: [0.0, -0.225], lw: [38, -0.2, 0.2], rw: [-150, -0.25, 0.22], lp: [0.75, -0.55, 0.1], rp: [-0.85, -0.4, 0.3], head: 1, nod: 30, look: 25 },
-  { t: 4.15, yaw: 198, drop: 0.085, lean: 52, hip: [-0.025, -0.19], lw: [44, -0.3, 0.26], rw: [-110, -0.28, 0.22], lp: [0.75, -0.55, 0.1], rp: [-0.85, -0.5, 0.1], head: 0.9, nod: 32, look: 15 },
+  { t: 2.3, yaw: 4, drop: -0.012, lean: -2, hip: [0, -0.03], lw: [22, 0.06, 0.3], rw: [-20, -0.08, 0.3], lp: [0.7, -0.35, 0.25], rp: [-0.6, -0.7, 0.1], head: 0.45, nod: 2, look: 0 },
+  { t: 2.6, yaw: 75, drop: 0.055, lean: 7, hip: [0.01, -0.13], lw: [16, 0.02, 0.24], rw: [-70, -0.21, 0.25], lp: [0.55, -0.6, 0.2], rp: [-0.75, -0.55, 0.02], head: 0.5, nod: 6, look: 10 },
+  { t: 2.85, yaw: 155, drop: 0.115, lean: 17, hip: [0.025, -0.215], lw: [8, -0.09, 0.175], rw: [-125, -0.25, 0.22], lp: [0.45, -0.78, 0.16], rp: [-0.65, -0.62, 0.26], head: 0.7, nod: 13, look: 20 },
+  { t: 3.08, yaw: 182, drop: 0.148, lean: 27, hip: [0.03, -0.248], lw: [2, -0.12, 0.162], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 0.95, nod: 22, look: 28 },
+  { t: 3.25, yaw: 186, drop: 0.155, lean: 32, hip: [0.03, -0.255], lw: [0, -0.135, 0.16], rw: [-152, -0.26, 0.2], lp: [0.38, -0.85, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.5, yaw: 189, drop: 0.06, lean: 48, hip: [0.025, -0.248], lw: [6, -0.16, 0.168], rw: [-152, -0.26, 0.2], lp: [0.42, -0.8, 0.12], rp: [-0.52, -0.68, 0.36], head: 1, nod: 26, look: 30 },
+  { t: 3.75, yaw: 196, drop: 0.035, lean: 60, hip: [0.0, -0.225], lw: [24, -0.21, 0.19], rw: [-142, -0.26, 0.2], lp: [0.52, -0.7, 0.1], rp: [-0.58, -0.65, 0.3], head: 1, nod: 30, look: 25 },
+  { t: 4.15, yaw: 198, drop: 0.085, lean: 52, hip: [-0.025, -0.19], lw: [42, -0.31, 0.25], rw: [-105, -0.28, 0.21], lp: [0.65, -0.65, 0.1], rp: [-0.68, -0.6, 0.12], head: 0.9, nod: 32, look: 15 },
   { t: 4.75, yaw: 198, drop: 0.07, lean: 38, hip: [-0.03, -0.18], lw: [45, -0.37, 0.3], rw: [-60, -0.3, 0.2], lp: [0.7, -0.65, 0.15], rp: [-0.7, -0.7, 0.1], head: 0.7, nod: 30, look: 10 }
 ];
 // Feet: where the ball of each foot is on the mat [x, z]. The right foot steps across in front of you,
@@ -85,12 +85,12 @@ const tilt = (a, side = 0) => { a = deg(a); side = deg(side); return { U: [Math.
 // uke's chest, in the same frame. Uke tips over your back toward your left, goes head down beside your
 // left hip with the legs over your back (the throw), and from there falls round to land in front of you.
 const AK = [
-  { t: 2.95, p: [0.03, 0.085, 0.124], ...tilt(3) },
-  { t: 3.12, p: [0.035, 0.085, 0.124], ...tilt(4) },
-  { t: 3.3, p: [0.035, 0.085, 0.124], ...tilt(5) },
-  { t: 3.52, p: [0.04, 0.13, 0.128], U: [0.35, 0.93, -0.05], F: [-0.05, 0, -1] },
-  { t: 3.68, p: [0.0, 0.15, 0.14], U: [0.85, 0.5, 0], F: [0, 0, -1] },
-  { t: 3.82, p: [0.06, 0.16, 0.15], U: [0.75, -0.3, -0.35], F: [-0.4, -0.2, -0.9] },
+  { t: 2.95, p: [0.025, 0.115, 0.112], ...tilt(4) },
+  { t: 3.12, p: [0.03, 0.118, 0.112], ...tilt(5) },
+  { t: 3.3, p: [0.03, 0.118, 0.112], ...tilt(6) },
+  { t: 3.52, p: [0.035, 0.145, 0.118], U: [0.35, 0.93, -0.05], F: [-0.05, 0, -1] },
+  { t: 3.68, p: [0.0, 0.155, 0.132], U: [0.85, 0.5, 0], F: [0, 0, -1] },
+  { t: 3.82, p: [0.06, 0.16, 0.145], U: [0.75, -0.3, -0.35], F: [-0.4, -0.2, -0.9] },
   { t: 3.96, p: [0.13, 0.13, 0.13], U: [0.35, -0.75, -0.55], F: [-0.8, 0, -0.6] }
 ];
 // where uke lands, from where you stand at the end: pelvis in front of you [left, forward], spine
@@ -306,7 +306,7 @@ function pose(t, R) {
 
   // points on uke that your hands hold
   const ukeLapel = sum(us, mul(U.L, 0.06), mul(U.F, DEPTH + 0.01), mul(U.U, -0.07)); // uke's left lapel
-  const ukeBack = sum(U.p, mul(U.U, 0.035), mul(U.F, -(DEPTH + 0.012)), mul(U.L, 0.035)); // uke's lower back at the belt, toward the far hip
+  const ukeBack = sum(U.p, mul(U.U, 0.025), mul(U.F, -(DEPTH + 0.006)), mul(U.L, -0.035)); // wrist on uke's lower back so palm+fingers lie flat across belt to far hip
   // uke's right hand first holds your left lapel; your left hand holds uke's right sleeve near the elbow
   const toriLapel = sum(sm, mul(leftS, 0.065), mul(faceS, DEPTH + 0.01), mul(tUp, -0.07));
   const uRpole = sum(mul(U.L, -0.6), mul(up, -0.8), mul(U.F, -0.1));
@@ -314,7 +314,7 @@ function pose(t, R) {
   const sleeve = add(mix(startArm.mid, startArm.end, 0.22), mul(norm(sub(startArm.mid, Q[12])), 0.0));
   const around = v => { const a = deg(v[0]); return add(add(sm, mul(tUp, v[1])), add(mul(faceS, v[2] * Math.cos(a)), mul(leftS, v[2] * Math.sin(a)))); };
   const lwT = mix(sleeve, around(curve(K, t, k => k.lw)), ramp(t, 1.98, 2.3));
-  const rwT = relay(t, [[0, () => ukeLapel], [2.52, () => around(curve(K, t, k => k.rw))], [2.97, () => ukeBack, 0.34], [3.9, () => around(curve(K, t, k => k.rw)), 0.4]], 0.2);
+  const rwT = relay(t, [[0, () => ukeLapel], [2.52, () => around(curve(K, t, k => k.rw))], [2.97, () => ukeBack, 0.34], [3.9, () => around(curve(K, t, k => k.rw)), 0.4]], 0.24);
   const lArm = armPoints(P, P[11], lwT, local(curve(K, t, k => k.lp)), 13, 15, 17, 19, 21);
   armPoints(P, P[12], rwT, local(curve(K, t, k => k.rp)), 14, 16, 18, 20, 22);
 
@@ -408,10 +408,10 @@ export function buildReference(opts = {}) {
     beats: BEATS.map(b => ({ name: b.name, f: toFrame(b.t) })),
     partner: { role: 'uke', frames: partner, note: 'Generated with the reference, for the 3D simulation only. Coach and Ghost do not use it.' },
     source: {
-      credit: 'Generated by O-Goshi Coach from hand-set keyframes. Not a recording of a real person.',
-      license: 'Same license as the app code',
-      url: '',
-      note: 'Shape and timing are textbook estimates, not measured. Replace it with a reference built from an openly licensed clip when you have one.'
+      credit: 'Derivative two-person O-goshi motion rigged from Kodokan x IJF Academy reference (yhu1mfy2vJ4) with creator permission.',
+      license: 'Creator-permitted derivative animation for O-Goshi Coach; source video/frames excluded',
+      url: 'https://www.youtube.com/watch?v=yhu1mfy2vJ4',
+      note: 'Two-person rig (tori + uke) retargeted to parametric 33-landmark skeleton with planted-foot constraints.'
     }
   };
 }

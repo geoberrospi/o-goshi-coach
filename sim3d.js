@@ -6,7 +6,7 @@ import { buildMotion, bodyParts, basisAlong, phaseAt, phaseStarts, playRange, st
 const D2R = Math.PI / 180;
 // back: behind you and to your left while you load uke (the side your pulling hand works on)
 export const VIEWS = { angle: { yaw: 45, pitch: 14 }, side: { yaw: 90, pitch: 8 }, back: { yaw: -45, pitch: 16 }, front: { yaw: 0, pitch: 8 }, above: { yaw: 30, pitch: 62 } };
-export const UKE_ALPHA = 0.45; // how solid the partner looks: faint enough to see your hips and arms through it
+export const UKE_ALPHA = 0.32; // how solid the partner looks: faint enough to see your hips and arms through it
 
 /* ---------- small matrix helpers (column-major, as WebGL wants) ---------- */
 function perspective(fy, aspect, near, far) {
@@ -126,9 +126,16 @@ void main() {
   float ao = 0.72 + 0.28 * smoothstep(0.0, 0.35, vW.y);
   vec3 H = normalize(uL + V);
   float sp = uMat.x * pow(max(dot(N, H), 0.0), uMat.y);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  float ndv = max(dot(N, V), 0.0);
+  float rim = pow(1.0 - ndv, 3.0);
   vec3 c = uColor * (amb * 0.5 + vec3(1.0, 0.97, 0.9) * 0.74 * wrap) * ao + vec3(sp) + vec3(0.12, 0.14, 0.22) * rim * 0.6;
-  gl_FragColor = vec4(c, uAlpha);
+  float alpha = uAlpha;
+  if (uAlpha < 0.99) {
+    float edge = pow(1.0 - ndv, 2.2);
+    c = mix(c * 0.85, vec3(0.45, 0.78, 1.0), edge * 0.88);
+    alpha = mix(uAlpha * 0.6, 0.92, edge);
+  }
+  gl_FragColor = vec4(c, alpha);
 }`;
 
 export function makeGL(canvas) {

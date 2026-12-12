@@ -23,7 +23,7 @@
 [hidden]{display:none!important}
 .off{display:none!important}
 html{background:var(--bg)}
-body{margin:0;color:var(--ink);font:17px/1.5 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body{margin:0;color:var(--ink);font:17px/1.5 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip;padding-bottom:calc(136px + env(safe-area-inset-bottom))}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 70% at 50% -10%,#1b2c47 0%,#0f1828 42%,#080c13 100%)}
 button,select,label.btn{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -193,17 +193,21 @@ textarea{font:inherit;font-size:16px;color:inherit;background:rgba(0,0,0,.18);bo
 .tv canvas{display:block;width:100%;height:100%}
 .tnote{color:var(--mute);font-size:14px;line-height:1.45}
 /* simulation: the 3D throw is the hero; its controls float under it as glass pills */
-#simCard{background:none;border:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
-.simv{position:relative;width:100%;max-width:760px;aspect-ratio:1/1;max-height:62svh;border-radius:24px;overflow:hidden;background:#0b1119;border:1px solid var(--edge);touch-action:pan-y;justify-self:center}
-@media (min-width:700px){.simv{aspect-ratio:4/3}}
+#simCard{background:none;border:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;gap:10px}
+.simv{position:relative;width:100%;max-width:760px;aspect-ratio:1/1.05;max-height:56svh;border-radius:24px;overflow:hidden;background:#0b1119;border:1px solid var(--edge);touch-action:pan-y;justify-self:center}
+@media (min-width:700px){.simv{aspect-ratio:4/3;max-height:62svh}}
 @media (orientation:landscape) and (max-height:560px){.simv{aspect-ratio:auto;max-height:none;height:calc(100svh - 150px - env(safe-area-inset-bottom))}}
 .simv canvas{display:block;width:100%;height:100%}
 .simph{position:absolute;left:12px;top:12px;background:rgba(8,12,19,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:999px;padding:4px 12px;font:600 15px/1.4 var(--body)}
-.simtl{display:flex;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:999px;padding:6px 18px 6px 6px;width:100%;max-width:760px;justify-self:center}
+.simtl{display:flex;align-items:center;gap:10px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:999px;padding:4px 16px 4px 4px;width:100%;max-width:760px;justify-self:center}
+.simtl input[type=range]{height:38px}
 .simtl span{white-space:nowrap;min-width:5ch;text-align:right}
-.simtl .tbtn{width:48px;height:48px;background:var(--solid);color:#0a1220;border-color:transparent}
+.simtl .tbtn{width:44px;height:44px;background:var(--solid);color:#0a1220;border-color:transparent}
 .simtl .tbtn svg{width:22px;height:22px}
-.simset{display:grid;gap:10px;border-radius:24px;padding:14px;width:100%;max-width:760px;justify-self:center}
+.simset{display:grid;gap:8px;border-radius:22px;padding:10px 12px;width:100%;max-width:760px;justify-self:center}
+.simset .set{grid-template-columns:4.6em 1fr;gap:6px}
+.simset .seg{gap:5px}
+.simset .chip{min-height:44px;padding:0 9px;font-size:13px}
 /* history */
 .reps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .reps li{border:1px solid var(--edge);border-radius:18px;padding:14px;display:grid;gap:8px;background:var(--glass)}

@@ -45,7 +45,7 @@ test('one section at a time: a bottom glass tab bar for Replay, Coach, Simulatio
   assert.match(html, /\.off\{display:none!important\}/);
   // the bar floats above the home indicator and the page leaves room for it, so nothing hides under it
   assert.match(html, /\.tabs\{position:fixed;[^}]*bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(html, /body\{[^}]*padding-bottom:calc\(96px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html, /body\{[^}]*padding-bottom:calc\(136px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(html, /\.tab\{[^}]*min-height:54px/);
   assert.match(html, /<meta name="theme-color" content="#0a0f17">/);
 });

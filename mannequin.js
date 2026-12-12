@@ -210,8 +210,8 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
   // arms: a loose sleeve that stops short of the wrist, the forearm and wrist below it, then the hand
   for (const [s, e, w, idx, pk, th] of [[11, 13, 15, 19, 17, 21], [12, 14, 16, 20, 18, 22]]) {
     const fa = sub(J[w], J[e]);
-    tube(J[s], J[e], [0.066, 0.066, 0.058, 0.058], { B: [0.04, 0.3, 0, 0.5] });
-    tube(J[e], add(J[e], mul(fa, 0.74)), [0.057, 0.057, 0.055, 0.055], { caps: [1, 0.25] });
+    tube(J[s], J[e], [0.068, 0.068, 0.057, 0.057], { B: [0.08, 0.28, 0, 0.5] });
+    tube(J[e], add(J[e], mul(fa, 0.72)), [0.057, 0.057, 0.054, 0.054], { B: [0.05, 0.88, 0, 0.5], W: [0.12, 0.2], caps: [1, 0.22] });
     tube(add(J[e], mul(fa, 0.35)), J[w], [0.036, 0.036, 0.028, 0.026], { B: [0.08, 0.15, 0, 0.5], color: C.skin, mat: MATS.skin });
     let kn = mid(J[idx], J[pk]), d = sub(kn, J[w]);
     if (len(d) < 0.03 || len(d) > 0.16) d = mul(norm(fa), 0.08);
