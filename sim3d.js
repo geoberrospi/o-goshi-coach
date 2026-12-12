@@ -1,10 +1,12 @@
 // O-Goshi Coach: draws the "Proper throw simulation", a 3D mannequin moved by the reference's landmarks.
 // Plain WebGL 1 (no libraries), with a simple 2D canvas drawing when WebGL is not available.
 // mannequin.js turns the landmarks into joints and body parts; this file only draws them and runs the controls.
-import { buildMotion, bodyParts, basisAlong, phaseAt, phaseStarts, playRange, stageMotion } from './mannequin.js';
+import { buildMotion, bodyParts, basisAlong, phaseAt, phaseStarts, playRange, stageMotion, UKE_COLORS } from './mannequin.js';
 
 const D2R = Math.PI / 180;
-export const VIEWS = { angle: { yaw: 45, pitch: 14 }, side: { yaw: 90, pitch: 8 }, front: { yaw: 0, pitch: 8 }, above: { yaw: 30, pitch: 62 } };
+// back: behind you and to your left while you load uke (the side your pulling hand works on)
+export const VIEWS = { angle: { yaw: 45, pitch: 14 }, side: { yaw: 90, pitch: 8 }, back: { yaw: -45, pitch: 16 }, front: { yaw: 0, pitch: 8 }, above: { yaw: 30, pitch: 62 } };
+export const UKE_ALPHA = 0.45; // how solid the partner looks: faint enough to see your hips and arms through it
 
 /* ---------- small matrix helpers (column-major, as WebGL wants) ---------- */
 function perspective(fy, aspect, near, far) {
@@ -91,15 +93,16 @@ void main() {
   vec3 w = uR * l + uT; vW = w; vN = uR * n; if (uMode > 1.5) vF = w.xz;
   gl_Position = uVP * vec4(w, 1.0);
 }`;
-// Lighting: one warm key light from your front and above, cool sky and blue-mat bounce, a little darkening
-// near the floor, a soft shine on skin and belt, a faint cool rim. The mat gets soft shadows under the body.
+// Lighting: one warm key light from your front and above, cool sky and slate-mat bounce, a little darkening
+// near the floor, a soft shine on skin and belt, a faint cool rim. The mat gets soft shadows under the bodies.
+// uAlpha is 1 for the mat and for you; uke is drawn see-through (see draw()).
 const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
 uniform vec3 uColor; uniform vec2 uMat; uniform float uFMode; uniform vec3 uEye; uniform vec3 uL; uniform vec3 uCen; uniform float uFloorR;
-uniform vec4 uSh[8]; uniform vec2 uUke;
+uniform vec4 uSh[12]; uniform vec2 uUke; uniform float uAlpha;
 varying vec3 vN; varying vec3 vW; varying vec2 vF;
 void main() {
   if (uFMode > 1.5) {
@@ -107,25 +110,25 @@ void main() {
     float a = 1.0 - smoothstep(uFloorR * 0.5, uFloorR, d);
     vec2 q2 = abs(fract(vF * vec2(1.0, 0.5) + 0.5) - 0.5);
     float line = 1.0 - smoothstep(0.0, 0.01, min(q2.x, q2.y * 2.0));
-    vec3 c = mix(vec3(0.17, 0.24, 0.5), vec3(0.11, 0.16, 0.36), line * 0.5);
+    vec3 c = mix(vec3(0.2, 0.25, 0.32), vec3(0.14, 0.18, 0.24), line * 0.5);
     float sh = 0.0;
-    for (int i = 0; i < 8; i++) { vec2 q = vF - uSh[i].xy; sh += uSh[i].w * exp(-dot(q, q) / (uSh[i].z * uSh[i].z)); }
+    for (int i = 0; i < 12; i++) { vec2 q = vF - uSh[i].xy; sh += uSh[i].w * exp(-dot(q, q) / (uSh[i].z * uSh[i].z)); }
     c *= 1.0 - 0.62 * (1.0 - exp(-1.4 * sh));
     float ring = 1.0 - smoothstep(0.0, 0.015, abs(length(vF - uUke) - 0.16));
     c = mix(c, vec3(1.0, 0.83, 0.3), ring * 0.75);
-    gl_FragColor = vec4(mix(vec3(0.035, 0.05, 0.13), c, a), 1.0);
+    gl_FragColor = vec4(mix(vec3(0.045, 0.065, 0.095), c, a), 1.0);
     return;
   }
   vec3 N = normalize(vN); vec3 V = normalize(uEye - vW);
   if (dot(N, V) < 0.0) N = -N;
   float wrap = clamp((dot(N, uL) + 0.3) / 1.3, 0.0, 1.0);
-  vec3 amb = mix(vec3(0.26, 0.3, 0.48), vec3(0.62, 0.68, 0.85), 0.5 + 0.5 * N.y);
+  vec3 amb = mix(vec3(0.28, 0.32, 0.4), vec3(0.62, 0.68, 0.8), 0.5 + 0.5 * N.y);
   float ao = 0.72 + 0.28 * smoothstep(0.0, 0.35, vW.y);
   vec3 H = normalize(uL + V);
   float sp = uMat.x * pow(max(dot(N, H), 0.0), uMat.y);
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   vec3 c = uColor * (amb * 0.5 + vec3(1.0, 0.97, 0.9) * 0.74 * wrap) * ao + vec3(sp) + vec3(0.12, 0.14, 0.22) * rim * 0.6;
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, uAlpha);
 }`;
 
 export function makeGL(canvas) {
@@ -137,7 +140,7 @@ export function makeGL(canvas) {
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uR', 'uT', 'uK', 'uB', 'uW', 'uC', 'uLen', 'uMode', 'uFMode', 'uColor', 'uMat', 'uEye', 'uL', 'uCen', 'uFloorR', 'uSh', 'uUke']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uR', 'uT', 'uK', 'uB', 'uW', 'uC', 'uLen', 'uMode', 'uFMode', 'uColor', 'uMat', 'uEye', 'uL', 'uCen', 'uFloorR', 'uSh', 'uUke', 'uAlpha']) U[n] = gl.getUniformLocation(prog, n);
   const aP = gl.getAttribLocation(prog, 'aP'), aN = gl.getAttribLocation(prog, 'aN');
   const upload = m => {
     const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.P), gl.STATIC_DRAW);
@@ -148,7 +151,7 @@ export function makeGL(canvas) {
   const meshes = { tube: upload(capsuleMesh()), ball: upload(sphereMesh()), disc: upload(discMesh()) };
   gl.enableVertexAttribArray(aP); gl.enableVertexAttribArray(aN);
   // Nothing is ever culled: every part is drawn from both sides, so no turn of the body can hide it.
-  const state = () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); };
+  const state = () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); gl.depthMask(true); };
   state();
   let bound = null;
   const bind = m => { if (bound === m) return; bound = m; gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); };
@@ -160,27 +163,39 @@ export function makeGL(canvas) {
       if (gl.isContextLost && gl.isContextLost()) return false;
       const W = canvas.width, H = canvas.height;
       bound = null; state();
-      gl.viewport(0, 0, W, H); gl.clearColor(0.035, 0.05, 0.13, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0, 0, W, H); gl.clearColor(0.045, 0.065, 0.095, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uVP, false, new Float32Array(scene.VP)); gl.uniform3fv(U.uEye, scene.eye); gl.uniform3fv(U.uL, scene.light);
-      // floor, with soft shadows under the body and a ring where uke stands
+      gl.uniform1f(U.uAlpha, 1);
+      // floor, with soft shadows under the bodies (and a ring where uke stands when there is no partner to draw)
       gl.uniform1f(U.uMode, 2); gl.uniform1f(U.uFMode, 2); gl.uniform3fv(U.uCen, scene.cen); gl.uniform1f(U.uFloorR, scene.floorR); gl.uniform1f(U.uLen, scene.floorR);
       gl.uniformMatrix3fv(U.uR, false, I3); gl.uniform3fv(U.uT, [scene.cen[0], 0, scene.cen[2]]);
       gl.uniform4fv(U.uSh, scene.shadows.flat()); gl.uniform2fv(U.uUke, scene.uke);
       // the mat never hides the body: it is drawn first and leaves the depth buffer empty
       gl.depthMask(false); bind(meshes.disc); gl.drawElements(gl.TRIANGLES, meshes.disc.n, gl.UNSIGNED_SHORT, 0); gl.depthMask(true);
-      for (const p of scene.parts) {
+      const part = p => {
         gl.uniform3fv(U.uColor, p.color); gl.uniform2fv(U.uMat, p.mat);
         if (p.type === 'ball') {
           gl.uniform1f(U.uMode, 1); gl.uniform1f(U.uFMode, 1); gl.uniform4fv(U.uK, [p.r[0], p.r[2], 0, 0]); gl.uniform1f(U.uLen, p.r[1]);
           gl.uniformMatrix3fv(U.uR, false, p.R ? mat3(p.R) : I3); gl.uniform3fv(U.uT, p.at);
           bind(meshes.ball); gl.drawElements(gl.TRIANGLES, meshes.ball.n, gl.UNSIGNED_SHORT, 0);
         } else {
-          const d = sub(p.b, p.a), L = Math.hypot(d[0], d[1], d[2]); if (L < 1e-4) continue;
+          const d = sub(p.b, p.a), L = Math.hypot(d[0], d[1], d[2]); if (L < 1e-4) return;
           gl.uniform1f(U.uMode, 0); gl.uniform1f(U.uFMode, 0); gl.uniform1f(U.uLen, L);
           gl.uniform4fv(U.uK, p.K); gl.uniform4fv(U.uB, p.B); gl.uniform2fv(U.uW, p.W); gl.uniform2fv(U.uC, p.caps);
           gl.uniformMatrix3fv(U.uR, false, mat3(basisAlong(d, p.hint || [1, 0, 0]))); gl.uniform3fv(U.uT, p.a);
           bind(meshes.tube); gl.drawElements(gl.TRIANGLES, meshes.tube.n, gl.UNSIGNED_SHORT, 0);
         }
+      };
+      // you: solid
+      for (const p of scene.parts) part(p);
+      // uke: see-through. First only the depth of uke's nearest surface, then that surface alone in colour,
+      // blended over you and the mat. So uke reads as one clean, faint body: no darker patches where uke's
+      // own parts overlap, and your body shows through wherever uke is in front of it.
+      if (scene.ghost && scene.ghost.length) {
+        gl.colorMask(false, false, false, false); for (const p of scene.ghost) part(p);
+        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1f(U.uAlpha, scene.ghostAlpha || UKE_ALPHA); for (const p of scene.ghost) part(p);
+        gl.uniform1f(U.uAlpha, 1); gl.disable(gl.BLEND); gl.depthMask(true);
       }
       return true;
     }
@@ -197,16 +212,19 @@ export function make2D(canvas) {
     draw(scene) {
       const W = canvas.width, H = canvas.height, P = p => { const q = project(scene.VP, p); return [(q[0] + 1) / 2 * W, (1 - q[1]) / 2 * H, q[2]]; };
       const px = (at, r) => { const a = P(at), b = P([at[0], at[1] + r, at[2]]); return Math.abs(a[1] - b[1]); };
-      c.fillStyle = '#090d21'; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#26326a'; c.beginPath();
+      c.fillStyle = '#0b1018'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#2a3442'; c.beginPath();
       for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, q = P([scene.cen[0] + Math.cos(a) * scene.floorR * 0.8, 0, scene.cen[2] + Math.sin(a) * scene.floorR * 0.8]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
       c.fill();
-      const items = scene.parts.map(p => {
-        if (p.type === 'ball') { const q = P(p.at); return { z: q[2], f: () => { c.fillStyle = css(p.color); c.beginPath(); c.arc(q[0], q[1], px(p.at, (p.r[0] + p.r[1] + p.r[2]) / 3), 0, 7); c.fill(); } }; }
+      const item = alpha => p => {
+        if (p.type === 'ball') { const q = P(p.at); return { z: q[2], f: () => { c.globalAlpha = alpha; c.fillStyle = css(p.color); c.beginPath(); c.arc(q[0], q[1], px(p.at, (p.r[0] + p.r[1] + p.r[2]) / 3), 0, 7); c.fill(); } }; }
         const a = P(p.a), b = P(p.b), w = px(p.a, (p.K[0] + p.K[1] + p.K[2] + p.K[3]) / 2);
-        return { z: (a[2] + b[2]) / 2, f: () => { c.strokeStyle = css(p.color); c.lineCap = 'round'; c.lineWidth = Math.max(2, w); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } };
-      });
-      items.sort((x, y) => y.z - x.z); for (const it of items) it.f();
+        return { z: (a[2] + b[2]) / 2, f: () => { c.globalAlpha = alpha; c.strokeStyle = css(p.color); c.lineCap = 'round'; c.lineWidth = Math.max(2, w); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } };
+      };
+      // uke see-through, drawn after you so you always show
+      const items = scene.parts.map(item(1)); items.sort((x, y) => y.z - x.z); for (const it of items) it.f();
+      const ghost = (scene.ghost || []).map(item(scene.ghostAlpha || UKE_ALPHA)); ghost.sort((x, y) => y.z - x.z); for (const it of ghost) it.f();
+      c.globalAlpha = 1;
     }
   };
 }
@@ -219,9 +237,9 @@ function goodFrame(motion, f) {
 }
 const partOK = p => (p.type === 'ball' ? [p.at, p.r] : [p.a, p.b, p.K, p.B, p.W, p.caps]).every(v => v && v.every(Number.isFinite)) && (p.type === 'ball' || Math.hypot(...sub(p.b, p.a)) >= 1e-4);
 const FOV = 34 * D2R;
-// Camera for one view: it looks at the middle of everything the body does in the played part of the
-// throw and stands back just far enough that every joint of every frame fits inside the picture, with a
-// margin. So no step, turn or lean can carry any part out of view, at any width of picture.
+// Camera for one view: it looks at the middle of everything both bodies do in the played part of the
+// throw and stands back just far enough that every joint of every frame, yours and uke's, fits inside the
+// picture, with a margin. So no step, turn, lean or fall can carry any part out of view, at any width.
 function fitCamera(motion, yw, pt, aspect) {
   const key = [yw.toFixed(3), pt.toFixed(3), aspect.toFixed(3)].join('|');
   motion._fit = motion._fit || new Map();
@@ -229,7 +247,7 @@ function fitCamera(motion, yw, pt, aspect) {
   const [f0, f1] = motion.range || [0, motion.n - 1];
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   const pts = [];
-  for (let f = f0; f <= f1; f++) { const J = motion.J[f]; if (!finiteJ(J)) continue; for (const q of J) { pts.push(q); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } } }
+  for (let f = f0; f <= f1; f++) for (const J of [motion.J[f], motion.U && motion.U[f]]) { if (!finiteJ(J)) continue; for (const q of J) { pts.push(q); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], q[c]); hi[c] = Math.max(hi[c], q[c]); } } }
   if (!pts.length) { lo = [-0.5, 0, -0.5]; hi = [0.5, 1.8, 0.5]; }
   const tgt = [(lo[0] + hi[0]) / 2, (Math.max(0, lo[1]) + hi[1]) / 2, (lo[2] + hi[2]) / 2];
   const back = [Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)]; // from the target toward the eye
@@ -255,6 +273,8 @@ export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtr
   const f0 = Math.max(0, Math.min(motion.n - 1, Math.floor(ft))), f1 = Math.min(motion.n - 1, f0 + 1);
   const A = finiteJ(motion.J[f0]) ? motion.J[f0] : goodFrame(motion, f0), B = finiteJ(motion.J[f1]) ? motion.J[f1] : A;
   const J = lerpJ(A, B, Math.max(0, Math.min(1, ft - f0)));
+  const UA = motion.U && finiteJ(motion.U[f0]) ? motion.U[f0] : null, UB = motion.U && finiteJ(motion.U[f1]) ? motion.U[f1] : UA;
+  const UJ = UA ? lerpJ(UA, UB, Math.max(0, Math.min(1, ft - f0))) : null;
   const yw = (left ? -yaw : yaw) * D2R + yawExtra, pt = pitch * D2R;
   const cam = fitCamera(motion, yw, pt, aspect), tgt = cam.tgt, dist = cam.dist;
   const eye = [tgt[0] + Math.sin(yw) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(yw) * Math.cos(pt) * dist];
@@ -262,18 +282,22 @@ export function sceneFor(motion, ft, { aspect = 1, yaw = 45, pitch = 14, yawExtr
   // key light from your front-left and above (front-right for a left-handed throw, so it looks the same)
   const light = norm([left ? -0.5 : 0.5, 0.82, 0.3]);
   // soft shadows: each blob is a body point pushed along the light onto the mat, wider and fainter the higher it is
-  const avg = ids => ids.reduce((s, i) => [s[0] + J[i][0] / ids.length, s[1] + J[i][1] / ids.length, s[2] + J[i][2] / ids.length], [0, 0, 0]);
+  const avg = (ids, X = J) => ids.reduce((s, i) => [s[0] + X[i][0] / ids.length, s[1] + X[i][1] / ids.length, s[2] + X[i][2] / ids.length], [0, 0, 0]);
   const blob = (p, r0, k = 1) => [p[0] - 0.35 * light[0] / light[1] * p[1], p[2] - 0.35 * light[2] / light[1] * p[1], r0 + 0.14 * Math.max(0, p[1]), k / (1 + 1.2 * Math.max(0, p[1]))];
   const shadows = [blob(avg([29, 31]), 0.085, 1.5), blob(avg([30, 32]), 0.085, 1.5), blob(J[25], 0.08), blob(J[26], 0.08), blob(avg([23, 24]), 0.12), blob(avg([11, 12]), 0.12), blob(J[0], 0.08), blob(avg([15, 16]), 0.06)];
+  const none = [0, 0, 0.1, 0];
+  if (UJ) shadows.push(blob(avg([23, 24], UJ), 0.13, 0.8), blob(avg([11, 12], UJ), 0.13, 0.8), blob(avg([27, 28], UJ), 0.1, 0.7), blob(UJ[0], 0.08, 0.6));
+  else shadows.push(none, none, none, none);
   const cen = motion.cen || [tgt[0], 0, tgt[2]];
-  return { VP, eye, J, light, near: cam.near, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: motion.uke || [0, 0.62], parts: bodyParts(J, motion.height).filter(partOK) };
+  return { VP, eye, J, light, near: cam.near, cen: [cen[0], 0, cen[2]], floorR: 2.6, shadows, uke: UJ ? [1e4, 1e4] : (motion.uke || [0, 0.62]), parts: bodyParts(J, motion.height).filter(partOK),
+    UJ, ghost: UJ ? bodyParts(UJ, motion.height, UKE_COLORS).filter(partOK) : [], ghostAlpha: UKE_ALPHA };
 }
 export { project };
 
 /* ---------- the player ---------- */
 // els: { canvas, play, playIcon, scrub, time, phase, note, speed: [buttons with data-simrate], phases: [buttons with data-simph], views: [buttons with data-simview] }
 export function mountSim(els) {
-  let R = null, motion = null, ph = null, left = false, range = [0, 0], t = 0, playing = false, rate = 0.5, raf = 0, last = 0, holdUntil = 0;
+  let R = null, motion = null, ph = null, beats = null, left = false, range = [0, 0], t = 0, playing = false, rate = 0.5, raf = 0, last = 0, holdUntil = 0;
   let view = { ...VIEWS.angle }, visible = false, dirty = true, yawExtra = 0;
   const cv = els.canvas;
   let fails = 0, lost = false;
@@ -305,8 +329,10 @@ export function mountSim(els) {
     if (!motion || !visible) return;
     size(); paint(sceneAt(t)); dirty = false;
     const f = Math.round(t), p = phaseAt(f, ph);
-    els.phase.textContent = p || '';
-    els.phase.hidden = !p;
+    // the beats of the throw (Grips, Pull, Turn in, Drop, Lift, Throw, Finish) when the reference names them
+    const beat = beats ? beats.filter(b => b.f <= f).pop() : null, label = beat ? beat.name : p;
+    els.phase.textContent = label || '';
+    els.phase.hidden = !label;
     if (+els.scrub.value !== f) els.scrub.value = f;
     els.time.textContent = ((f - range[0]) / motion.fps).toFixed(2) + ' s';
     for (const b of els.phases) b.setAttribute('aria-pressed', b.dataset.simph === p);
@@ -344,10 +370,11 @@ export function mountSim(els) {
   new ResizeObserver(() => { dirty = true; kick(); }).observe(cv);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
-    // frames: the reference as shown on your side (already mirrored for a left-handed throw)
-    load(frames, fps, phs, startFrame, isLeft) {
-      left = !!isLeft; ph = phs;
-      const m = buildMotion(frames, fps, { startFrame });
+    // frames: the reference as shown on your side (already mirrored for a left-handed throw).
+    // extra.partner: uke's frames, mirrored the same way; extra.beats: [{ name, f }] for the label.
+    load(frames, fps, phs, startFrame, isLeft, extra = {}) {
+      left = !!isLeft; ph = phs; beats = extra.beats && extra.beats.length ? extra.beats : null;
+      const m = buildMotion(frames, fps, { startFrame, partner: extra.partner });
       if (!m) { motion = null; els.note.textContent = 'This reference has no 3D landmarks, so it cannot be shown as a 3D body.'; return false; }
       range = playRange(ph, m.n, fps);
       stageMotion(m, range);

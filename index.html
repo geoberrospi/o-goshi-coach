@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c2c78">
+<meta name="theme-color" content="#0a0f17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="O-Goshi">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,93 +12,96 @@
 <title>O-Goshi Coach</title>
 <style>
 /* VOICE: calm coaching tool, few words, big controls for a phone at the mat
-   IDEA: a judo-blue gi panel the clip sits in, like a review monitor at a dojo
-   PICTURE: the video itself, large, with a frame readout and a red timeline pointer
-   COLOUR and TYPE: judo blue dominant, white support, hinomaru red accent; the phone's own fonts (works offline)
+   IDEA: a quiet night-sky glass look: deep blue-charcoal, barely-there frosted panels, the picture is the hero
+   PICTURE: the replay or the 3D throw, large, with controls floating under it as glass pills
+   COLOUR and TYPE: blue-charcoal and soft white; green / yellow / red only as small score accents; the phone's own fonts (works offline)
    LEGEND (same everywhere): you red (left) and blue (right), Ghost gold, phases green / yellow / red / gray
-   LAYOUT: one column, video first, transport row, then readouts */
-:root{--head:"Avenir Next Condensed","Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--meL:#ff5a4e;--meR:#72b8ff;--gold:#ffd34d;--pg:#3fbf6f;--py:#f2c230;--pr:#ff5a4e;--pn:#8a90a8;
- color-scheme:light dark;--bg:#f4f5f1;--ink:#12162b;--mute:#565c72;--blue:#1c2c78;--blue2:#24389a;--red:#e2382c;--line:#d9dae2;--card:#ffffff;--card2:#f4f5f8;--shadow:0 1px 2px rgba(18,22,43,.06),0 4px 14px rgba(18,22,43,.05)}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0f22;--ink:#eef0f8;--mute:#a3a9c2;--blue2:#2a3fa8;--line:#262c4a;--card:#141a36;--card2:#10152d;--shadow:none}}
+   LAYOUT: one section at a time, picked from the glass tab bar at the bottom: Replay, Coach, Simulation, History */
+:root{--head:system-ui,-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--meL:#ff5a4e;--meR:#72b8ff;--gold:#ffd34d;--pg:#3fbf6f;--py:#f2c230;--pr:#ff5a4e;--pn:#8a90a8;
+ color-scheme:dark;--bg:#0a0f17;--ink:#eef3fa;--mute:#9aa9bd;--faint:#6d7b90;--glass:rgba(255,255,255,.045);--glass2:rgba(255,255,255,.075);--glass3:rgba(255,255,255,.12);--edge:rgba(255,255,255,.10);--edge2:rgba(255,255,255,.20);--line:rgba(255,255,255,.10);--accent:#a9d0ff;--solid:#e6f0ff;--red:#ff5a4e;--blur:blur(22px) saturate(140%);--pad:max(4vw,16px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip}
+.off{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:17px/1.5 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 70% at 50% -10%,#1b2c47 0%,#0f1828 42%,#080c13 100%)}
 button,select,label.btn{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,16px,env(safe-area-inset-right)) 12px max(4vw,16px,env(safe-area-inset-left));max-width:960px;margin:auto}
-h1{font:700 34px/1.05 var(--head);margin:0;letter-spacing:.01em}
-.step{color:var(--mute);font-size:14px;white-space:nowrap}
-@media (max-width:560px){h1{font-size:28px}.step{display:none}}
+header{display:grid;gap:0;padding:calc(env(safe-area-inset-top) + 14px) max(var(--pad),env(safe-area-inset-right)) 10px max(var(--pad),env(safe-area-inset-left));max-width:960px;margin:auto}
+h1{font:600 14px/1.3 var(--body);margin:0;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.step{font:300 34px/1.15 var(--head);color:var(--ink);letter-spacing:-.01em}
+@media (orientation:landscape) and (max-height:560px){header{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:4px;grid-auto-flow:column;justify-content:space-between;align-items:baseline}.step{font-size:24px}}
 </style>
-<header><h1>O-Goshi Coach</h1><span class="step">Replay · Coach · Simulation · History</span></header>
+<header><h1>O-Goshi Coach</h1><span class="step" id="tabTitle">Replay</span></header>
 
 <style>
 /* the video window and everything that belongs to it; controls sit below the window, never over it */
-.stage{background:var(--blue);padding:14px max(4vw,16px,env(safe-area-inset-left)) 18px;color:#fff}
+.stage{padding:4px max(var(--pad),env(safe-area-inset-right)) 6px max(var(--pad),env(safe-area-inset-left))}
 .wrap{max-width:960px;margin:auto;display:grid;gap:12px}
-.screen{position:relative;background:#05071a;border-radius:14px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center;width:100%}
-.screen.portrait{aspect-ratio:3/4;width:min(100%,calc(68vh * .75),560px);margin-inline:auto}
-#v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block;background:#05071a}
+.screen{position:relative;background:#05080d;border:1px solid var(--edge);border-radius:24px;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center;width:100%}
+.screen.portrait{aspect-ratio:3/4;width:min(100%,calc(62svh * .75),560px);margin-inline:auto}
+@media (orientation:landscape) and (max-height:560px){.screen{width:min(100%,calc((100svh - 120px - env(safe-area-inset-bottom)) * 1.6));margin-inline:auto}.screen.portrait{width:min(100%,calc((100svh - 120px - env(safe-area-inset-bottom)) * .75))}}
+#v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block;background:#05080d}
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;color:#e8ebff;padding:24px}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;color:var(--ink);padding:24px}
 .empty .row{justify-content:center}
-.empty p{margin:0;color:#c3cae9;max-width:32ch;font-size:15px;line-height:1.45}
-.emsg{color:#ffd0cc!important}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;font-weight:600;font-size:16px;text-decoration:none;touch-action:manipulation}
-.primary{background:var(--red);color:#fff}
-.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.5);color:#fff}
+.empty p{margin:0;color:var(--mute);max-width:32ch;font-size:16px;line-height:1.45}
+.emsg{color:#ffc9c4!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid transparent;cursor:pointer;font-weight:600;font-size:16px;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.primary{background:var(--solid);color:#0a1220}
+.ghost,.btn.outline{background:var(--glass2);border-color:var(--edge2);color:var(--ink);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.btn.danger{background:transparent;border-color:rgba(255,90,78,.55);color:#ff9a91}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
-.badge,.ptag{position:absolute;top:8px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:3px 9px;font:600 14px/1.4 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.badge{left:8px;max-width:calc(60% - 12px)}
-.ptag{right:8px;color:#c9cfee;max-width:calc(40% - 12px)}
-.ptag.miss{background:var(--red);color:#fff}
-.ptag.fill{background:var(--py);color:#12162b}
-.ptag.swap{background:var(--meR);color:#12162b}
-.bar2{display:flex;align-items:center;gap:12px;background:rgba(5,7,26,.45);border-radius:14px;padding:10px 12px;font-size:15px}
-.prog .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--red)}
-.prog span{white-space:nowrap;font-variant-numeric:tabular-nums}
-.prog button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:none;color:#fff;font-weight:600;cursor:pointer}
-.cambar{display:grid;gap:10px;background:rgba(5,7,26,.45);border-radius:14px;padding:12px}
+.badge,.ptag{position:absolute;top:10px;background:rgba(8,12,19,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:999px;padding:3px 11px;font:600 14px/1.4 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{left:10px;max-width:calc(60% - 14px)}
+.ptag{right:10px;color:var(--mute);max-width:calc(40% - 14px)}
+.ptag.miss{background:var(--red);color:#fff;border-color:transparent}
+.ptag.fill{background:var(--py);color:#12162b;border-color:transparent}
+.ptag.swap{background:var(--meR);color:#12162b;border-color:transparent}
+.bar2,.cambar,.pill{background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.bar2{display:flex;align-items:center;gap:12px;border-radius:999px;padding:8px 8px 8px 18px;font-size:15px}
+.prog .bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent)}
+.prog span{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.prog button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--edge2);background:var(--glass2);color:var(--ink);font-weight:600;cursor:pointer}
+.cambar{display:grid;gap:10px;border-radius:24px;padding:12px}
 .cambar .row{justify-content:center}
 .cambar[aria-busy=true] .row:first-child{opacity:.45;pointer-events:none}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05071a}
-.countdown{position:absolute;inset:0;display:grid;place-items:center;font:700 min(30vw,160px)/1 var(--head);color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05080d}
+.countdown{position:absolute;inset:0;display:grid;place-items:center;font:200 min(30vw,160px)/1 var(--head);color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
 .countdown.rec{place-items:start end;padding:10px;font:600 15px/1.4 var(--body)}
-.countdown.rec span{background:var(--red);border-radius:8px;padding:3px 9px}
-.chip.dark{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
-.chip.dark[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
-#replayCtl{display:grid;gap:6px}
-.tl{display:flex;align-items:center;gap:10px;color:#dfe4ff;font-size:14px;font-variant-numeric:tabular-nums}
+.countdown.rec span{background:var(--red);border-radius:999px;padding:3px 11px}
+#replayCtl{display:grid;gap:10px}
+.tl{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums;border-radius:999px;padding:0 16px}
 .tl span{white-space:nowrap;min-width:5.5ch}
 .tl span:last-child{text-align:right}
-input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0}
-.cov,.phs{margin:0 calc(5.5ch + 10px);border-radius:4px;overflow:hidden}
-.cov{height:8px;background:rgba(255,255,255,.08)}
-.phs{height:12px;background:rgba(255,255,255,.06)}
+input[type=range]{flex:1;accent-color:var(--solid);height:44px;margin:0}
+.cov,.phs{margin:0 calc(5.5ch + 26px);border-radius:3px;overflow:hidden}
+.cov{height:6px;background:rgba(255,255,255,.06)}
+.phs{height:8px;background:rgba(255,255,255,.05)}
 #cov,#phs{display:block;width:100%;height:100%}
-.transport{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:6px}
-.tbtn{width:60px;height:60px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;flex:none}
-.tbtn:active{background:rgba(255,255,255,.26)}
-.tbtn.play{width:72px;height:72px;background:#fff;color:var(--blue)}
-.tbtn svg{width:28px;height:28px;fill:currentColor}
+.transport{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:2px}
+.tbtn{width:56px;height:56px;border-radius:50%;border:1px solid var(--edge);background:var(--glass2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--ink);display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;flex:none}
+.tbtn:active{background:var(--glass3)}
+.tbtn.play{width:68px;height:68px;background:var(--solid);color:#0a1220;border-color:transparent}
+.tbtn svg{width:26px;height:26px;fill:currentColor}
 .tbtn:disabled{opacity:.35}
-.vopts{display:grid;gap:8px;margin-top:8px}
-.vopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
-.vopt .lab{color:#c3cae9;min-width:4.5em;text-align:right;margin:0}
-.vkey{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:2px 0 0;font-size:13px;color:#c3cae9}
-.vkey b,.key b{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.vopts{display:grid;gap:8px;margin-top:4px}
+.vopt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.vopt .lab{min-width:4.5em;text-align:right;margin:0 4px 0 0}
+.vkey{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:2px 0 0;font-size:13px;color:var(--mute)}
+.vkey b,.key b{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .acts{justify-content:center}
 .acts .btn{min-height:44px;padding:0 18px;font-size:15px}
-.vstat{margin:0;text-align:center;font-size:14px;color:#c3cae9}
-.vstat.bad{color:#fff;background:var(--red);border-radius:10px;padding:8px 12px}
+.vstat{margin:0;text-align:center;font-size:14px;color:var(--mute)}
+.vstat.bad{color:#fff;background:rgba(255,90,78,.85);border-radius:16px;padding:8px 14px}
 </style>
-<section class="stage">
+<section class="stage" data-pane="replay">
  <div class="wrap">
   <div class="screen" id="screen">
    <video id="v" playsinline muted preload="auto" hidden></video>
@@ -120,7 +123,7 @@ input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0}
   </div>
   <div class="prog bar2" id="prog" hidden><div class="bar"><i id="pbar"></i></div><span id="ptxt">Finding your pose</span><button id="pstop">Stop</button></div>
   <div id="replayCtl" hidden>
-   <div class="tl"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
+   <div class="tl pill"><span id="tcur">0:00.00</span><input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" disabled><span id="tdur">0:00.00</span></div>
    <div class="cov" title="Tracked frames"><canvas id="cov" aria-hidden="true"></canvas></div>
    <div class="phs" id="phsWrap" title="Phases" hidden><canvas id="phs" aria-hidden="true"></canvas></div>
    <div class="transport">
@@ -140,82 +143,94 @@ input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0}
 </section>
 
 <style>
-.panel{max-width:960px;margin:auto;padding:16px max(4vw,16px,env(safe-area-inset-left)) calc(28px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.panel{max-width:960px;margin:auto;padding:6px max(var(--pad),env(safe-area-inset-right)) 12px max(var(--pad),env(safe-area-inset-left));display:grid;gap:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lab{color:var(--mute);font-size:14px;margin-right:4px}
-.chip{min-height:44px;min-width:44px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation}
-.chip[aria-pressed=true]{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.chip{min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);cursor:pointer;font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.chip[aria-pressed=true]{background:var(--solid);border-color:var(--solid);color:#0a1220}
 .chip:disabled{opacity:.45;cursor:default}
-select{min-height:44px;font-size:16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 12px;max-width:100%}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;box-shadow:var(--shadow)}
-.card h2{font:700 26px/1.1 var(--head);margin:0}
-.card h3{font:600 13px/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:6px 0 -2px}
+select{min-height:44px;font-size:16px;border-radius:14px;border:1px solid var(--edge);background:var(--glass2);color:var(--ink);padding:0 12px;max-width:100%}
+.card{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);border-radius:24px;padding:20px;display:grid;gap:14px}
+.card h2{font:300 28px/1.15 var(--head);margin:0;letter-spacing:-.01em}
+.card h3{font:600 12px/1.3 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:8px 0 -4px}
 .card p{margin:0}
-.hint{color:var(--mute);font-size:14px;margin:0;line-height:1.45}
+.hint{color:var(--mute);font-size:15px;margin:0;line-height:1.5}
 .msg{font-weight:500}
-.msg.bad{color:var(--red)}
-details{font-size:14px;color:var(--mute)}
+.msg.bad{color:#ff9a91}
+details{font-size:15px;color:var(--mute)}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;color:var(--ink)}
 details[open] summary{margin-bottom:6px}
 pre{white-space:pre-wrap;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
 .small{min-height:44px;padding:0 16px;font-size:15px}
-textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:64px;resize:vertical;width:100%}
-.btn.outline{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
-.btn.danger{background:transparent;border:1.5px solid var(--red);color:var(--red)}
+textarea{font:inherit;font-size:16px;color:inherit;background:rgba(0,0,0,.18);border:1px solid var(--edge);border-radius:16px;padding:12px 14px;min-height:72px;resize:vertical;width:100%}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
 .set{display:grid;grid-template-columns:7.5em 1fr;gap:8px;align-items:center}
 .set .lab{margin:0}
 @media (max-width:380px){.set{grid-template-columns:1fr;gap:4px}}
 .key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0}
-/* Coach: phase rows, then a tip card per tip with its picture under the words */
-#coachStat{font-weight:500}
+/* Coach: phase rows, then a tip card per tip with its picture under the words; colours are small dots and edges only */
+#coachStat{font-size:18px;line-height:1.4}
 .phases{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.phases li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2)}
-.phases li button:focus-visible{outline:3px solid var(--red)}
-.phases b{font:700 20px/1.1 var(--head)}
+.phases li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;min-height:52px;padding:12px 14px;border-radius:18px;border:1px solid var(--edge);background:var(--glass)}
+.phases li button:focus-visible{outline:2px solid var(--accent)}
+.phases b{font:500 19px/1.2 var(--head)}
 .phases .meta{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
 .phases .why{grid-column:2/4;color:var(--mute);font-size:14px}
-.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none;vertical-align:-1px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;vertical-align:1px}
 .dot.green{background:var(--pg)}.dot.yellow{background:var(--py)}.dot.red{background:var(--pr)}.dot.gray{background:var(--pn)}
 .pkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:0}
-.pkey .dot{width:10px;height:10px;margin-right:5px}
+.pkey .dot{width:8px;height:8px;margin-right:5px}
 .cues{margin:0;padding:0;list-style:none;display:grid;gap:12px}
-.cues li{border:1px solid var(--line);border-left:5px solid var(--pn);border-radius:12px;background:var(--card2);overflow:hidden}
+.cues li{border:1px solid var(--edge);border-left:3px solid var(--pn);border-radius:18px;background:var(--glass);overflow:hidden}
 .cues li.red{border-left-color:var(--pr)}.cues li.yellow{border-left-color:var(--py)}.cues li.green{border-left-color:var(--pg)}
-.tip{all:unset;box-sizing:border-box;display:grid;gap:10px;width:100%;min-height:44px;padding:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tip:focus-visible{outline:3px solid var(--red);outline-offset:-3px;border-radius:10px}
-.tip:active{background:rgba(127,127,127,.08)}
+.cues li:not(:has(.tip)){padding:14px}
+.tip{all:unset;box-sizing:border-box;display:grid;gap:10px;width:100%;min-height:44px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tip:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:16px}
+.tip:active{background:rgba(255,255,255,.04)}
 .tip:disabled{cursor:default}
-.ttext{font-weight:600;font-size:16px;line-height:1.4}
-.tv{display:block;width:100%;max-width:560px;aspect-ratio:1.4;border-radius:10px;overflow:hidden;background:#05071a}
+.ttext{font-weight:500;font-size:17px;line-height:1.4}
+.tv{display:block;width:100%;max-width:560px;aspect-ratio:1.4;border-radius:14px;overflow:hidden;background:#070b12}
 .tv canvas{display:block;width:100%;height:100%}
 .tnote{color:var(--mute);font-size:14px;line-height:1.45}
-/* simulation */
-.simv{position:relative;width:100%;max-width:560px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#090d21;touch-action:pan-y;justify-self:center}
+/* simulation: the 3D throw is the hero; its controls float under it as glass pills */
+#simCard{background:none;border:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.simv{position:relative;width:100%;max-width:760px;aspect-ratio:1/1;max-height:62svh;border-radius:24px;overflow:hidden;background:#0b1119;border:1px solid var(--edge);touch-action:pan-y;justify-self:center}
+@media (min-width:700px){.simv{aspect-ratio:4/3}}
+@media (orientation:landscape) and (max-height:560px){.simv{aspect-ratio:auto;max-height:none;height:calc(100svh - 150px - env(safe-area-inset-bottom))}}
 .simv canvas{display:block;width:100%;height:100%}
-.simph{position:absolute;left:8px;top:8px;background:rgba(5,7,26,.72);color:#fff;border-radius:8px;padding:3px 9px;font:600 14px/1.4 var(--body)}
-.simtl{display:flex;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.simph{position:absolute;left:12px;top:12px;background:rgba(8,12,19,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:999px;padding:4px 12px;font:600 15px/1.4 var(--body)}
+.simtl{display:flex;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:999px;padding:6px 18px 6px 6px;width:100%;max-width:760px;justify-self:center}
 .simtl span{white-space:nowrap;min-width:5ch;text-align:right}
-.simtl .tbtn{width:52px;height:52px;background:var(--blue2);color:#fff}
-.simtl .tbtn svg{width:24px;height:24px}
+.simtl .tbtn{width:48px;height:48px;background:var(--solid);color:#0a1220;border-color:transparent}
+.simtl .tbtn svg{width:22px;height:22px}
+.simset{display:grid;gap:10px;border-radius:24px;padding:14px;width:100%;max-width:760px;justify-self:center}
 /* history */
 .reps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.reps li{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--card2)}
+.reps li{border:1px solid var(--edge);border-radius:18px;padding:14px;display:grid;gap:8px;background:var(--glass)}
 .reps .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.reps .top b{font-weight:600}
+.reps .top b{font-weight:500}
 .reps .stat{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
-.reps .note{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reps .note{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .reps .row .chip{min-height:44px;font-size:14px}
-.reps li.current{border-color:var(--blue2);box-shadow:0 0 0 1px var(--blue2)}
+.reps li.current{border-color:var(--edge2);background:var(--glass2)}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0}
-dl div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+dl div{background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:10px 14px}
 dt{color:var(--mute);font-size:13px}
-dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dd{margin:0;font:300 22px/1.3 var(--head);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #summary{margin:0;font-variant-numeric:tabular-nums}
 .foot{padding:0 4px}
+/* the glass tab bar: one section on screen at a time */
+.tabs{position:fixed;z-index:30;left:0;right:0;margin-inline:auto;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:min(calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)),520px);padding:6px;border-radius:28px;background:rgba(18,27,42,.55);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.tab{all:unset;box-sizing:border-box;position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;border-radius:22px;color:var(--mute);font:500 12px/1.2 var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center}
+.tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected=true]{background:var(--glass3);color:var(--ink)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tab[data-dot]::after{content:"";position:absolute;top:9px;left:calc(50% + 10px);width:7px;height:7px;border-radius:50%;background:var(--pn)}
+.tab[data-dot=green]::after{background:var(--pg)}.tab[data-dot=yellow]::after{background:var(--py)}.tab[data-dot=red]::after{background:var(--pr)}
+@media (orientation:landscape) and (max-height:560px){.tabs{bottom:calc(6px + env(safe-area-inset-bottom));padding:4px}.tab{min-height:44px;grid-auto-flow:column;gap:6px;font-size:13px}.tab svg{width:20px;height:20px}body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
 </style>
 <section class="panel">
- <div class="card" id="coachCard">
+ <div class="card" id="coachCard" data-pane="coach">
   <h2>Coach</h2>
   <p id="coachStat">Open or record a rep. The coach scores it once tracking finishes.</p>
   <ul class="phases" id="phaseList"></ul>
@@ -235,7 +250,7 @@ dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;whit
   </details>
  </div>
 
- <div class="card" id="saveCard" hidden>
+ <div class="card" id="saveCard" data-pane="replay" hidden>
   <h2>Keep this rep?</h2>
   <p id="saveInfo">Saves only the skeleton: 33 points per frame, timing, scores and your note. The video is not saved.</p>
   <label for="note" class="lab">Note (optional)</label>
@@ -245,18 +260,19 @@ dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;whit
   <p class="msg" id="saveMsg" role="status"></p>
  </div>
 
- <div class="card" id="simCard">
-  <h2>Proper throw simulation</h2>
-  <p class="hint" id="simInfo"></p>
+ <div class="card" id="simCard" data-pane="sim">
   <div class="simv"><canvas id="simCv" role="img" aria-label="A 3D judoka doing the reference O-goshi"></canvas><span class="simph" id="simPh" hidden></span></div>
-  <div class="simtl"><button class="tbtn" id="simPlay" aria-label="Play the simulation" disabled><svg viewBox="0 0 24 24" id="simIcon"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="simScrub" min="0" max="0" value="0" step="1" aria-label="Simulation timeline" disabled><span id="simTime">0.00 s</span></div>
+  <div class="simtl pill"><button class="tbtn" id="simPlay" aria-label="Play the simulation" disabled><svg viewBox="0 0 24 24" id="simIcon"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="simScrub" min="0" max="0" value="0" step="1" aria-label="Simulation timeline" disabled><span id="simTime">0.00 s</span></div>
+  <div class="simset pill">
   <div class="set"><span class="lab">Speed</span><span class="seg"><button class="chip" data-simrate="1" aria-pressed="false">1×</button><button class="chip" data-simrate="0.5" aria-pressed="true">½×</button><button class="chip" data-simrate="0.25" aria-pressed="false">¼×</button></span></div>
   <div class="set"><span class="lab">Phase</span><span class="seg"><button class="chip" data-simph="Kuzushi" aria-pressed="false">Kuzushi</button><button class="chip" data-simph="Entry" aria-pressed="false">Entry</button><button class="chip" data-simph="Turn" aria-pressed="false">Turn</button><button class="chip" data-simph="Kake" aria-pressed="false">Kake</button></span></div>
-  <div class="set"><span class="lab">View</span><span class="seg"><button class="chip" data-simview="angle" aria-pressed="true">45°</button><button class="chip" data-simview="side" aria-pressed="false">Side</button><button class="chip" data-simview="front" aria-pressed="false">Front</button><button class="chip" data-simview="above" aria-pressed="false">Above</button></span></div>
+  <div class="set"><span class="lab">View</span><span class="seg"><button class="chip" data-simview="angle" aria-pressed="true">45°</button><button class="chip" data-simview="side" aria-pressed="false">Side</button><button class="chip" data-simview="back" aria-pressed="false">Back ¾</button><button class="chip" data-simview="front" aria-pressed="false">Front</button><button class="chip" data-simview="above" aria-pressed="false">Above</button></span></div>
+  </div>
   <p class="hint" id="simNote">Drag sideways on the picture to walk around the body. Tap a phase to jump to its start.</p>
+  <p class="hint" id="simInfo"></p>
  </div>
 
- <div class="card" id="histCard">
+ <div class="card" id="histCard" data-pane="hist">
   <h2>History</h2>
   <p class="hint">Saved reps are skeletons only, kept in this browser on this phone. Nothing is uploaded.</p>
   <div class="row"><label class="btn outline small" for="imp">Import JSON</label><input type="file" id="imp" accept="application/json,.json"><button class="btn outline small" id="expAll">Export all</button><button class="btn outline small" id="persist">Keep history on this phone</button></div>
@@ -267,7 +283,7 @@ dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;whit
   <p class="hint">Safari can clear a website’s saved data after 7 days without a visit. Add the app to your Home Screen and export a backup now and then.</p>
  </div>
 
- <div class="card" id="poseCard">
+ <div class="card" id="poseCard" data-pane="replay">
   <h2>Tracking and display</h2>
   <div class="row"><button class="chip" id="skel" aria-pressed="true">Skeleton</button><span class="lab">Frame rate</span><select id="fps" aria-label="Frame rate"><option value="auto">Auto</option><option>24</option><option>25</option><option>30</option><option>60</option><option>120</option><option>240</option></select></div>
   <p id="summary"></p>
@@ -280,9 +296,16 @@ dd{margin:0;font:600 18px/1.3 var(--body);font-variant-numeric:tabular-nums;whit
   </dl>
   <details><summary>Engine details</summary><pre id="diag"></pre><button class="chip small" id="copy">Copy details</button></details>
  </div>
- <p class="hint foot" id="install" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
- <p class="hint foot">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
+ <p class="hint foot" id="install" data-pane="hist" hidden>To use it at the gym without signal: in Safari tap Share, then Add to Home Screen, and open it once while online.</p>
+ <p class="hint foot" data-pane="replay">Hold the step buttons to keep stepping. On a keyboard: Space plays, ← and → step one frame. If red and blue swap during the turn, the model mixed up your left and right on those frames.</p>
 </section>
+
+<nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+ <button class="tab" role="tab" data-tab="replay" id="tabReplay" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Replay</button>
+ <button class="tab" role="tab" data-tab="coach" id="tabCoach" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-5"/></svg>Coach</button>
+ <button class="tab" role="tab" data-tab="sim" id="tabSim" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v6M8 10.5l4-1.5 4 1.5M12 13.5l-3.5 6M12 13.5l3.5 6"/></svg>Simulation</button>
+ <button class="tab" role="tab" data-tab="hist" id="tabHist" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg>History</button>
+</nav>
 
 <script type="module" src="app.js"></script>
 </body>

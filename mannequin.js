@@ -74,11 +74,24 @@ export function buildMotion(frames, fps, opts = {}) {
     planted.push(best);
   }
   // 5. stand on the floor (lowest heel or toe at y = 0) and apply the travel
-  const J = P.map((fr, f) => { const floor = Math.min(...[29, 30, 31, 32].map(i => fr[i][1])); return fr.map(q => [q[0] + root[f][0], q[1] - floor, q[2] + root[f][1]]); });
+  const floors = P.map(fr => Math.min(...[29, 30, 31, 32].map(i => fr[i][1])));
+  const J = P.map((fr, f) => fr.map(q => [q[0] + root[f][0], q[1] - floors[f], q[2] + root[f][1]]));
+  // a partner (uke, from the built-in reference) is stored in the same hip-centred frame as you, so it
+  // gets exactly the same steps: flip, smoothing, turn, travel and floor. It moves with you, never apart.
+  let U = null;
+  if (opts.partner && opts.partner.length === n && opts.partner.every(fr => fr && fr.w)) {
+    const pr = opts.partner.map(fr => fr.w.map(q => [q[0], -q[1], -q[2]]));
+    U = pr.map((_, f) => {
+      const out = []; for (let i = 0; i < 33; i++) { let x = 0, y = 0, z = 0, c2 = 0; for (let j = f - k; j <= f + k; j++) { if (j < 0 || j >= n) continue; const q = pr[j][i]; x += q[0]; y += q[1]; z += q[2]; c2++; } out.push([x / c2, y / c2, z / c2]); }
+      return out;
+    });
+    for (const fr of U) for (const q of fr) { const x = q[0] * c - q[2] * s, z = q[0] * s + q[2] * c; q[0] = x; q[2] = z; }
+    U = U.map((fr, f) => fr.map(q => [q[0] + root[f][0], Math.max(0.005, q[1] - floors[f]), q[2] + root[f][1]]));
+  }
   // body height, heel to top of head, for sizing the mannequin
   const hs = J.slice(startF, Math.min(n, startF + Math.round(fps))).map(fr => fr[0][1] - Math.min(fr[29][1], fr[30][1]));
   const nose = hs.sort((x, y) => x - y)[Math.floor(hs.length / 2)] || 1.6;
-  return { fps, n, J, root, planted, height: nose + 0.11 };
+  return { fps, n, J, U, root, planted, height: nose + 0.11 };
 }
 
 // Where to look and where uke stands: the middle of the hips' path, and uke in front of your start.
@@ -105,6 +118,11 @@ export const COLORS = {
   gi: [0.92, 0.92, 0.89], lapel: [0.97, 0.97, 0.95], belt: [0.07, 0.07, 0.09],
   skin: [0.8, 0.61, 0.48], hair: [0.1, 0.08, 0.07]
 };
+// Uke (the partner in the simulation) wears a blue gi, so the two bodies never blend into one.
+export const UKE_COLORS = {
+  gi: [0.52, 0.72, 1], lapel: [0.42, 0.62, 0.95], belt: [0.07, 0.07, 0.09],
+  skin: [0.74, 0.55, 0.43], hair: [0.12, 0.09, 0.08]
+};
 // Surface: [shine strength, shine tightness]. Cotton is matte, skin a little glossy.
 export const MATS = { cloth: [0.04, 8], skin: [0.14, 22], belt: [0.18, 30], hair: [0.1, 12] };
 // Rotation (3x3, columns x y z) whose y axis points along dir.
@@ -128,11 +146,11 @@ const NOB = [0, 0.5, 0, 0.5], W0 = [0.25, 0.25];
 // K, swellings B/W, and rounded ends whose height is caps = [start, end] times the end's radius) or a 'ball'
 // (an ellipsoid). Capsules overlap at the joints, so elbows and knees read as one smooth limb, not balls.
 // Sizes are for a 1.75 m body and scale with its height.
-export function bodyParts(J, height = 1.7) {
+export function bodyParts(J, height = 1.7, C = COLORS) {
   const h = height / 1.75, parts = [];
   const tube = (a, b, K, o = {}) => parts.push({
     type: 'tube', a, b, K: K.map(x => x * h), B: o.B || NOB, W: o.W || W0, caps: o.caps || [1, 1],
-    hint: o.hint, color: o.color || COLORS.gi, mat: o.mat || MATS.cloth
+    hint: o.hint, color: o.color || C.gi, mat: o.mat || MATS.cloth
   });
   const ball = (at, r, color, mat, R) => parts.push({ type: 'ball', at, r: r.map(x => x * h), color, mat, R });
   const hipM = mid(J[23], J[24]), shM = mid(J[11], J[12]);
@@ -157,11 +175,11 @@ export function bodyParts(J, height = 1.7) {
   const uSh = jL / h + 0.01, uBelt = 0.17 + 0.055;
   // the open V of the jacket shows a little skin, then the thick collar: round the back of the neck and
   // down the front, your left lapel over your right, crossing low on the chest
-  ball(onFront(uSh - 0.09, 0, -0.012), [0.05, 0.085, 0.022], COLORS.skin, MATS.skin, TR);
+  ball(onFront(uSh - 0.09, 0, -0.012), [0.05, 0.085, 0.022], C.skin, MATS.skin, TR);
   // the collar stands up round the back of the neck (a flat band, edge up), then lies flat down the chest
   const back = at(shM, 0.035, 0, -0.06), nL = at(shM, 0.03, 0.062, 0.012), nR = at(shM, 0.03, -0.062, 0.012);
-  const collar = (a, b) => tube(a, b, [0.009, 0.03, 0.009, 0.03], { hint: cross(sub(b, a), up), caps: [0.3, 0.3], color: COLORS.lapel });
-  const lapel = (a, b) => tube(a, b, [0.008, 0.027, 0.008, 0.027], { hint: front, caps: [0.3, 0.3], color: COLORS.lapel });
+  const collar = (a, b) => tube(a, b, [0.009, 0.03, 0.009, 0.03], { hint: cross(sub(b, a), up), caps: [0.3, 0.3], color: C.lapel });
+  const lapel = (a, b) => tube(a, b, [0.008, 0.027, 0.008, 0.027], { hint: front, caps: [0.3, 0.3], color: C.lapel });
   collar(back, nL); collar(back, nR);
   const lHi = onFront(uSh - 0.06, 0.05, 0.004), rHi = onFront(uSh - 0.06, -0.05, 0.003);
   const cross1 = onFront(uSh - 0.25, -0.01, 0.01);
@@ -170,12 +188,12 @@ export function bodyParts(J, height = 1.7) {
   // belt: a dark band a little outside the jacket, a knot at the front and two short tails
   const bt0 = (uBelt - 0.025) * h / jL, bt1 = (uBelt + 0.025) * h / jL;
   const r0 = profile(JK.map(x => x * h), JB, JW, bt0), r1 = profile(JK.map(x => x * h), JB, JW, bt1);
-  tube(add(ja, mul(up, bt0 * jL)), add(ja, mul(up, bt1 * jL)), [r0[0] / h + 0.008, r0[1] / h + 0.008, r1[0] / h + 0.008, r1[1] / h + 0.008], { caps: [0.05, 0.05], hint: left, color: COLORS.belt, mat: MATS.belt });
+  tube(add(ja, mul(up, bt0 * jL)), add(ja, mul(up, bt1 * jL)), [r0[0] / h + 0.008, r0[1] / h + 0.008, r1[0] / h + 0.008, r1[1] / h + 0.008], { caps: [0.05, 0.05], hint: left, color: C.belt, mat: MATS.belt });
   const knot = onFront(uBelt, 0.005, 0.012);
-  ball(knot, [0.032, 0.026, 0.02], COLORS.belt, MATS.belt, TR);
+  ball(knot, [0.032, 0.026, 0.02], C.belt, MATS.belt, TR);
   for (const s of [1, -1]) {
     const dir = norm(add(add(mul([0, -1, 0], 0.75), mul(up, -0.25)), add(mul(front, 0.18), mul(left, 0.22 * s))));
-    tube(knot, add(knot, mul(dir, 0.19 * h)), [0.021, 0.007, 0.021, 0.007], { caps: [0.3, 0.3], hint: left, color: COLORS.belt, mat: MATS.belt });
+    tube(knot, add(knot, mul(dir, 0.19 * h)), [0.021, 0.007, 0.021, 0.007], { caps: [0.3, 0.3], hint: left, color: C.belt, mat: MATS.belt });
   }
   // neck and head: skull, jaw, nose, ears, hair. The head turns with the line from the ears to the nose.
   const ears = mid(J[7], J[8]), headC0 = add(mul(ears, 0.75), mul(J[0], 0.25)), neckB = at(shM, 0.0, 0, -0.01);
@@ -183,38 +201,38 @@ export function bodyParts(J, height = 1.7) {
   const headC = add(headC0, mul(headUp, 0.015 * h));
   const HR = basisAlong(headUp, norm(sub(J[7], J[8])));
   const hp = (u, l, f) => add(add(add(headC, mul(HR[1], u * h)), mul(HR[0], l * h)), mul(HR[2], f * h));
-  tube(neckB, hp(-0.07, 0, -0.012), [0.05, 0.048, 0.043, 0.043], { color: COLORS.skin, mat: MATS.skin, hint: left });
-  ball(hp(0, 0, -0.008), [0.077, 0.098, 0.09], COLORS.skin, MATS.skin, HR);
-  ball(hp(-0.045, 0, 0.02), [0.06, 0.058, 0.07], COLORS.skin, MATS.skin, HR);
-  ball(hp(-0.005, 0, 0.086), [0.011, 0.019, 0.014], COLORS.skin, MATS.skin, HR);
-  for (const s of [1, -1]) ball(hp(-0.005, 0.077 * s, -0.008), [0.012, 0.026, 0.018], COLORS.skin, MATS.skin, HR);
-  ball(hp(0.018, 0, -0.022), [0.082, 0.094, 0.092], COLORS.hair, MATS.hair, HR);
+  tube(neckB, hp(-0.07, 0, -0.012), [0.05, 0.048, 0.043, 0.043], { color: C.skin, mat: MATS.skin, hint: left });
+  ball(hp(0, 0, -0.008), [0.077, 0.098, 0.09], C.skin, MATS.skin, HR);
+  ball(hp(-0.045, 0, 0.02), [0.06, 0.058, 0.07], C.skin, MATS.skin, HR);
+  ball(hp(-0.005, 0, 0.086), [0.011, 0.019, 0.014], C.skin, MATS.skin, HR);
+  for (const s of [1, -1]) ball(hp(-0.005, 0.077 * s, -0.008), [0.012, 0.026, 0.018], C.skin, MATS.skin, HR);
+  ball(hp(0.018, 0, -0.022), [0.082, 0.094, 0.092], C.hair, MATS.hair, HR);
   // arms: a loose sleeve that stops short of the wrist, the forearm and wrist below it, then the hand
   for (const [s, e, w, idx, pk, th] of [[11, 13, 15, 19, 17, 21], [12, 14, 16, 20, 18, 22]]) {
     const fa = sub(J[w], J[e]);
     tube(J[s], J[e], [0.066, 0.066, 0.058, 0.058], { B: [0.04, 0.3, 0, 0.5] });
     tube(J[e], add(J[e], mul(fa, 0.74)), [0.057, 0.057, 0.055, 0.055], { caps: [1, 0.25] });
-    tube(add(J[e], mul(fa, 0.35)), J[w], [0.036, 0.036, 0.028, 0.026], { B: [0.08, 0.15, 0, 0.5], color: COLORS.skin, mat: MATS.skin });
+    tube(add(J[e], mul(fa, 0.35)), J[w], [0.036, 0.036, 0.028, 0.026], { B: [0.08, 0.15, 0, 0.5], color: C.skin, mat: MATS.skin });
     let kn = mid(J[idx], J[pk]), d = sub(kn, J[w]);
     if (len(d) < 0.03 || len(d) > 0.16) d = mul(norm(fa), 0.08);
     const dn = norm(d), across = sub(J[idx], J[pk]);
     const hint = len(across) > 0.008 ? across : cross(dn, up);
     const palmEnd = add(J[w], mul(dn, 0.075 * h));
-    tube(J[w], palmEnd, [0.036, 0.022, 0.042, 0.021], { hint, color: COLORS.skin, mat: MATS.skin });
-    tube(palmEnd, add(palmEnd, mul(dn, 0.04 * h)), [0.04, 0.02, 0.036, 0.017], { hint, color: COLORS.skin, mat: MATS.skin });
+    tube(J[w], palmEnd, [0.036, 0.022, 0.042, 0.021], { hint, color: C.skin, mat: MATS.skin });
+    tube(palmEnd, add(palmEnd, mul(dn, 0.04 * h)), [0.04, 0.02, 0.036, 0.017], { hint, color: C.skin, mat: MATS.skin });
     const tb = add(J[w], mul(dn, 0.025 * h)), td = sub(J[th], tb);
     const tEnd = len(td) > 0.02 && len(td) < 0.12 ? add(tb, mul(norm(td), 0.06 * h)) : add(tb, mul(norm(add(dn, mul(norm(hint), -0.6))), 0.06 * h));
-    tube(tb, tEnd, [0.014, 0.014, 0.011, 0.011], { color: COLORS.skin, mat: MATS.skin });
+    tube(tb, tEnd, [0.014, 0.014, 0.011, 0.011], { color: C.skin, mat: MATS.skin });
   }
   // legs: wide gi trousers that end above the ankle, the bare shin and ankle, then the foot heel to toe
   for (const [hip, k, a, heel, toe] of [[23, 25, 27, 29, 31], [24, 26, 28, 30, 32]]) {
     const sh = sub(J[a], J[k]);
     tube(J[hip], J[k], [0.088, 0.088, 0.071, 0.071], { B: [0.04, 0.3, 0, 0.5] });
     tube(J[k], add(J[k], mul(sh, 0.84)), [0.071, 0.071, 0.067, 0.067], { caps: [1, 0.2] });
-    tube(add(J[k], mul(sh, 0.5)), J[a], [0.044, 0.044, 0.032, 0.032], { B: [0.12, 0.1, 0, 0.5], color: COLORS.skin, mat: MATS.skin });
+    tube(add(J[k], mul(sh, 0.5)), J[a], [0.044, 0.044, 0.032, 0.032], { B: [0.12, 0.1, 0, 0.5], color: C.skin, mat: MATS.skin });
     const hb = add(J[heel], [0, 0.034 * h, 0]), tt = add(J[toe], [0, 0.02 * h, 0]);
-    tube(J[a], add(hb, mul(norm(sub(tt, hb)), 0.035 * h)), [0.033, 0.033, 0.034, 0.034], { color: COLORS.skin, mat: MATS.skin });
-    tube(hb, tt, [0.034, 0.031, 0.02, 0.044], { hint: [0, 1, 0], color: COLORS.skin, mat: MATS.skin });
+    tube(J[a], add(hb, mul(norm(sub(tt, hb)), 0.035 * h)), [0.033, 0.033, 0.034, 0.034], { color: C.skin, mat: MATS.skin });
+    tube(hb, tt, [0.034, 0.031, 0.02, 0.044], { hint: [0, 1, 0], color: C.skin, mat: MATS.skin });
   }
   return parts;
 }

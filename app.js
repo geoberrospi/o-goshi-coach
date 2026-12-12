@@ -9,9 +9,29 @@ import { cueVisual, keyMs } from './visuals.js';
 import { drawTip } from './tipviz.js';
 import { mountSim } from './sim3d.js';
 
-const APP_VERSION = '0.6';
+const APP_VERSION = '0.7';
 const $ = id => document.getElementById(id);
 const v = $('v'), file = $('file'), scrub = $('scrub'), screen = $('screen');
+
+/* ---- glass tab bar: one section on screen at a time ---- */
+const TAB_NAMES = { replay: 'Replay', coach: 'Coach', sim: 'Simulation', hist: 'History' };
+let tab = 'replay';
+function showTab(t, opts = {}) {
+  if (!TAB_NAMES[t]) t = 'replay';
+  const moved = t !== tab; tab = t; document.body.dataset.view = t;
+  for (const b of document.querySelectorAll('.tab[data-tab]')) { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }
+  for (const el of document.querySelectorAll('[data-pane]')) el.classList.toggle('off', el.dataset.pane !== t);
+  $('tabTitle').textContent = TAB_NAMES[t];
+  if (moved && !opts.keepScroll) window.scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll('.tab[data-tab]')) {
+  b.addEventListener('click', () => showTab(b.dataset.tab));
+  b.addEventListener('keydown', e => {
+    const all = [...document.querySelectorAll('.tab[data-tab]')], i = all.indexOf(b), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return; e.preventDefault(); e.stopPropagation(); const n = all[(i + d + all.length) % all.length]; showTab(n.dataset.tab); n.focus();
+  });
+}
+showTab('replay');
 let fps = 30, auto = true, cur = 0, total = 1, url = null, pending = null, seeking = false, dragging = false;
 // mode: 'none' (nothing open), 'video' (a clip or recording), 'skel' (a saved skeleton, no video)
 let mode = 'none', rep = null, skelPlay = null, isRecording = false;
@@ -335,7 +355,7 @@ $('fps').addEventListener('change', async e => {
   resetPose(); seekFrame(cur); maybeAnalyse();
 });
 document.addEventListener('keydown', e => {
-  if (mode === 'none' || analysing || live || /^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
+  if (tab !== 'replay' || mode === 'none' || analysing || live || /^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); pausePlayback(); seekFrame(cur - 1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); pausePlayback(); seekFrame(cur + 1); }
@@ -461,7 +481,11 @@ function prepRef() {
   const fr = r.frames.map(unpackFrame), D = { w: r.video.width, h: r.video.height };
   coach.refPrep = prepare(fr, r.fps, D, { left: r.handed === 'left' });
   // the Ghost is shown on your side: mirror the reference when it was thrown with the other hand
-  coach.refDisp = (r.handed === 'left') !== (settings.side === 'left') ? fr.map(x => x ? mirrorFrame(x) : x) : fr;
+  const flip = (r.handed === 'left') !== (settings.side === 'left');
+  coach.refDisp = flip ? fr.map(x => x ? mirrorFrame(x) : x) : fr;
+  // uke, for the simulation only (the built-in reference makes one; Coach and Ghost never read it)
+  const pf = r.builtin && r.partner && Array.isArray(r.partner.frames) && r.partner.frames.length === r.frames.length ? r.partner.frames.map(unpackFrame) : null;
+  coach.refPartner = pf ? (flip ? pf.map(x => x ? mirrorFrame(x) : x) : pf) : null;
   const c = coach.refPrep.cal, ys = [];
   if (c && c.ok) for (let f = c.start; f <= c.end; f++) { const x = coach.refDisp[f]; if (x && x.w) ys.push(yawOf(x.w)); }
   coach.yawR0 = ys.length ? circMean(ys) : NaN;
@@ -512,10 +536,11 @@ function renderCoach() {
   const r = coach.ref || refs.get(settings.refId) || refs.get('builtin-parametric');
   $('refInfo').textContent = r.source ? (r.source.credit || '') + (r.source.license ? ' License: ' + r.source.license + '.' : '') + (r.source.note ? ' ' + r.source.note : '') : '';
   clearTips(); renderSim();
-  const res = coach.res;
+  const res = coach.res; delete $('tabCoach').dataset.dot;
   if (!res) { st.textContent = mode === 'none' ? 'Open or record a rep. The coach scores it once tracking finishes.' : 'The coach scores the rep once tracking finishes.'; return; }
   if (!res.ok) { st.textContent = 'The coach could not score this rep: ' + (res.reason || 'unknown reason') + ' Stand still for 2 seconds at the start, whole body in frame.'; return; }
   const scored = res.phases.filter(p => !p.display), reds = scored.filter(p => p.color === 'red').length, yel = scored.filter(p => p.color === 'yellow').length;
+  $('tabCoach').dataset.dot = reds ? 'red' : yel ? 'yellow' : 'green';
   st.textContent = (reds ? reds + ' phase' + (reds > 1 ? 's' : '') + ' to work on' : yel ? 'No red phases' : 'All scored phases green') + (yel && reds ? ', ' + yel + ' to look at' : yel && !reds ? ', ' + yel + ' to look at' : '') + '. Tap a phase to jump to it.' + (res.notes.length ? ' ' + res.notes.join(' ') : '');
   for (const p of res.phases) {
     const li = document.createElement('li'), b = document.createElement('button');
@@ -527,7 +552,7 @@ function renderCoach() {
     const why = document.createElement('span'); why.className = 'why';
     why.textContent = p.display ? p.info : colorWord[p.color] + (p.checks.length ? ' · ' + p.checks.map(c => c.name + (c.color === 'green' ? ' ✓' : c.color === 'gray' ? ' –' : ' ✗')).join(', ') : '') + (p.angle ? ' · biggest angle gap ' + Math.max(5, Math.round(p.angle.abs / 5) * 5) + '°' : '');
     b.append(dot, name, meta, why);
-    b.addEventListener('click', () => { pausePlayback(); seekFrame(p.from); });
+    b.addEventListener('click', () => { pausePlayback(); showTab('replay'); seekFrame(p.from); });
     li.append(b); pl.append(li);
   }
   if (!res.cues.length) { const li = document.createElement('li'); li.className = 'green'; li.textContent = 'No cues: every scored check passed against this reference.'; cl.append(li); }
@@ -574,7 +599,7 @@ function tipItem(c, res) {
   b.append(n);
   if (jump !== null) b.addEventListener('click', () => {
     if (live || analysing || mode === 'none') return;
-    pausePlayback(); seekFrame(jump); $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    pausePlayback(); showTab('replay'); seekFrame(jump);
   });
   else b.disabled = true;
   li.append(b);
@@ -590,10 +615,12 @@ function renderSim() {
   const r = coach.ref, key = (r.id || '') + '|' + (r.createdAt || '') + '|' + settings.side;
   if (key === simKey) return; simKey = key;
   const ok = !!(coach.refPrep && coach.refPrep.ok), left = settings.side === 'left';
-  const shown = sim.load(coach.refDisp, r.fps, ok ? coach.refPrep.ph : null, ok ? coach.refPrep.cal.start : 0, left);
-  $('simInfo').textContent = shown ? (r.name || 'The reference') + ' on a 3D judoka in a white gi, moved only by the reference’s landmarks. ' +
+  const partner = coach.refPartner;
+  const shown = sim.load(coach.refDisp, r.fps, ok ? coach.refPrep.ph : null, ok ? coach.refPrep.cal.start : 0, left, { partner, beats: partner ? r.beats : null });
+  $('simInfo').textContent = shown ? (r.name || 'The reference') + (partner ? ': you in the white gi, uke see-through in blue. ' : ' on a 3D judoka in a white gi, moved only by the reference’s landmarks. ') +
     (left ? 'Mirrored for a left-handed throw. ' : '') + (r.builtin ? 'The built-in reference is generated from keyframes, not a recording of a person, so read it as a textbook shape. ' : '') +
-    'It is a solo rep: uke is only marked as a gold ring on the mat.' + (ok ? '' : ' The phases could not be found in this reference, so the phase buttons are off.') : '';
+    (partner ? 'Coach and Ghost score you against the white judoka only; uke is there to show the grips, the hip loading and the fall.' : 'It is a solo rep: uke is only marked as a gold ring on the mat.') +
+    (ok ? '' : ' The phases could not be found in this reference, so the phase buttons are off.') : '';
 }
 function renderRefSelect() {
   const sel = $('refSel'); sel.replaceChildren();
@@ -680,7 +707,7 @@ function openRep(full) {
   renderHistory();
 }
 $('closeRep').addEventListener('click', () => emptyState());
-$('toHist').addEventListener('click', () => $('histCard').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+$('toHist').addEventListener('click', () => showTab('hist'));
 $('closeClip').addEventListener('click', () => {
   if (!$('saveCard').hidden && !confirm('Close this clip without saving its skeleton?')) return;
   $('note').value = ''; clearVideo(); emptyState();
@@ -719,7 +746,7 @@ function repItem(m, kind) {
   if (m.notes) { const n = document.createElement('div'); n.className = 'note'; n.textContent = m.notes; li.append(n); }
   const btns = document.createElement('div'); btns.className = 'row';
   const mk = (label, fn, cls) => { const b = document.createElement('button'); b.className = 'chip' + (cls ? ' ' + cls : ''); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); btns.append(b); };
-  if (kind === 'rep') mk('Replay', async () => { const full = await store.get('rep', m.id); if (full) { openRep(full); screen.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  if (kind === 'rep') mk('Replay', async () => { const full = await store.get('rep', m.id); if (full) { openRep(full); showTab('replay'); } });
   else mk('Use as reference', () => { settings.refId = m.id; saveSettings(); renderRefSelect(); coach.refPrep = null; runCoach(); renderCoach(); });
   mk('Export', async () => { const full = await store.get(kind, m.id); if (full) download(full, (kind === 'rep' ? 'o-goshi-rep-' + stamp(full.createdAt) : 'o-goshi-reference-' + full.id) + '.json'); });
   if (kind === 'rep') mk('Edit note', async () => { const n = prompt('Note for this rep', m.notes || ''); if (n === null) return; const notes = n.slice(0, 2000); await store.updateMeta('rep', m.id, { notes }); if (rep && rep.id === m.id) rep.notes = notes; renderHistory(); });
