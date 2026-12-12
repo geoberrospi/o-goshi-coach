@@ -1,3 +1,3 @@
-# Handoff: O-Goshi Coach 0.9.4
+# Handoff: O-Goshi Coach 0.9.5
 
-Wrapping wrist pulled back onto uke near lower back, shorter reach, visible elbow bend around flank.
+Wrapping wrist moved behind uke to lower back, not front of stomach/flank.
