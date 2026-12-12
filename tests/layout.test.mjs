@@ -28,13 +28,26 @@ test('the service worker caches every app file and the deploy copies them', () =
   }
 });
 
-test('mobile order: video and replay, then Coach tips, the simulation, History, and details last', () => {
+test('one section at a time: a bottom glass tab bar for Replay, Coach, Simulation and History', () => {
   const at = id => { const i = html.indexOf('id="' + id + '"'); assert.ok(i > 0, id); return i; };
   const order = ['screen', 'replayCtl', 'coachCard', 'cueList', 'saveCard', 'simCard', 'histCard', 'poseCard'].map(at);
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   // the clip's speed and Ghost choices sit with the replay controls, under the video
   const replay = html.slice(at('replayCtl'), at('acts'));
   for (const k of ['data-rate="1"', 'data-ghost="beside"', 'id="play"', 'id="scrub"']) assert.ok(replay.includes(k), k);
+  // every section belongs to exactly one tab, and the tabs are the four the user asked for, in order
+  const tabs = [...html.matchAll(/<button class="tab" role="tab" data-tab="(\w+)"[^>]*>[\s\S]*?<\/svg>([^<]+)<\/button>/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(tabs, [['replay', 'Replay'], ['coach', 'Coach'], ['sim', 'Simulation'], ['hist', 'History']]);
+  const pane = id => { const i = at(id), tag = html.lastIndexOf('<', i); return (/data-pane="(\w+)"/.exec(html.slice(tag, html.indexOf('>', i))) || [])[1]; };
+  assert.equal(pane('coachCard'), 'coach'); assert.equal(pane('simCard'), 'sim'); assert.equal(pane('histCard'), 'hist');
+  for (const id of ['saveCard', 'poseCard']) assert.equal(pane(id), 'replay', id);
+  assert.match(html, /<section class="stage" data-pane="replay">/);
+  assert.match(html, /\.off\{display:none!important\}/);
+  // the bar floats above the home indicator and the page leaves room for it, so nothing hides under it
+  assert.match(html, /\.tabs\{position:fixed;[^}]*bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html, /body\{[^}]*padding-bottom:calc\(96px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html, /\.tab\{[^}]*min-height:54px/);
+  assert.match(html, /<meta name="theme-color" content="#0a0f17">/);
 });
 
 test('one colour legend everywhere: you red and blue, Ghost gold, phases green, yellow, red and gray', () => {

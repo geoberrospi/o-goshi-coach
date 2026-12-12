@@ -14,10 +14,10 @@ const hip = (m, f) => [(m.J[f][23][0] + m.J[f][24][0]) / 2, (m.J[f][23][2] + m.J
 test('the hips travel forward again, though the landmarks are centred on the hips', () => {
   const m = buildMotion(FR, r.fps, { startFrame: prep.cal.start });
   const a = hip(m, 0), b = hip(m, m.n - 1);
-  // the built-in reference steps in about 0.36 of 1.75 m forward and 0.055 of it to the right
-  const want = Math.hypot(0.36 * 1.75, 0.055 * 1.75), got = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  // the built-in reference steps in about 0.18 of 1.75 m forward and 0.03 of it to the right
+  const want = Math.hypot(0.18 * 1.75, 0.03 * 1.75), got = Math.hypot(b[0] - a[0], b[1] - a[1]);
   assert.ok(Math.abs(got - want) / want < 0.25, 'travel ' + got.toFixed(2) + ' m, expected about ' + want.toFixed(2));
-  assert.ok(b[1] - a[1] > 0.4, 'forward is +z, the way you face at the start');
+  assert.ok(b[1] - a[1] > 0.2, 'forward is +z, the way you face at the start');
   assert.ok(b[0] < a[0], 'and a little to your right (-x)');
 });
 

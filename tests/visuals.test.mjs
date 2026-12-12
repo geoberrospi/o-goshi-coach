@@ -23,7 +23,7 @@ function tips(opts, { left = false, change } = {}) {
 }
 const byKind = (r, k) => r.specs.find(s => s.cue.kind === k);
 const lowHand = { edit: K => { for (const k of K.slice(2)) k.lw[1] -= 0.25; } };
-const leftFirst = { edit: (K, RF, LF) => { RF[1].t = 2.8; RF[2].t = 3.1; LF[1].t = 2.45; LF[2].t = 2.75; } };
+const leftFirst = { edit: (K, RF, LF, RY, LY) => { RF[1].t = 2.8; RF[2].t = 3.1; RY[1].t = 2.8; RY[2].t = 3.1; RY[3].t = 3.3; LF[1].t = 2.45; LF[2].t = 2.75; LY[1].t = 2.43; LY[2].t = 2.75; LY[3].t = 2.79; LY[4].t = 3.07; } };
 const inBox = (b, p, slack = 1) => p[0] >= b.x - slack && p[0] <= b.x + b.w + slack && p[1] >= b.y - slack && p[1] <= b.y + b.h + slack;
 
 test('every kind of coach tip has a picture plan', () => {

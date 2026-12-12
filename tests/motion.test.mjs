@@ -1,6 +1,7 @@
 // Tests for how the simulation moves: the body stays in view through every phase, the motion is
 // smooth (no jumps, no stop at every key), planted feet do not slide, and the arms follow O-goshi grip
-// paths without passing through the body or swapping sides. Built-in reference only; no personal data.
+// paths without passing through the body or swapping sides. Uke (the see-through partner) stays in view,
+// is held by the grips and never passes through you. Built-in reference only; no personal data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepare, unpackFrame, mirrorFrame } from '../coach.js';
@@ -10,9 +11,10 @@ import { sceneFor, project, makeGL, VIEWS } from '../sim3d.js';
 
 const r = buildReference();
 function setup(left) {
-  let fr = r.frames.map(unpackFrame); if (left) fr = fr.map(mirrorFrame);
+  let fr = r.frames.map(unpackFrame), uk = r.partner.frames.map(unpackFrame);
+  if (left) { fr = fr.map(mirrorFrame); uk = uk.map(mirrorFrame); }
   const p = prepare(fr, r.fps, { w: r.video.width, h: r.video.height }, { left }), ph = p.ph;
-  const m = buildMotion(fr, r.fps, { startFrame: p.cal.start });
+  const m = buildMotion(fr, r.fps, { startFrame: p.cal.start, partner: uk });
   const range = playRange(ph, m.n, r.fps);
   return { m: stageMotion(m, range), ph, range, left };
 }
@@ -38,7 +40,7 @@ test('the whole body stays in view through Kuzushi, Entry, Turn and Kake, at eve
       for (const v of Object.values(VIEWS)) for (const aspect of [3 / 4, 4 / 3, 16 / 9]) for (const yawExtra of [0, 1.2, -2.4]) {
         const sc = sceneFor(m, ft, { aspect, yaw: v.yaw, pitch: v.pitch, yawExtra, left });
         let y0 = 1, y1 = -1;
-        for (const pt of sc.parts) for (const q of pt.type === 'ball' ? [pt.at] : [pt.a, pt.b]) {
+        for (const pt of [...sc.parts, ...sc.ghost]) for (const q of pt.type === 'ball' ? [pt.at] : [pt.a, pt.b]) {
           assert.ok(q.every(Number.isFinite), 'finite part at frame ' + ft);
           const c = project(sc.VP, q);
           assert.ok(c[2] > sc.near * 1.5, 'in front of the camera at frame ' + ft);
@@ -60,8 +62,8 @@ function fakeGL() {
   const gl = new Proxy({
     VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ARRAY_BUFFER: 5, ELEMENT_ARRAY_BUFFER: 6, STATIC_DRAW: 7, FLOAT: 8, DEPTH_TEST: 9, CULL_FACE: 10, BLEND: 11, TRIANGLES: 12, UNSIGNED_SHORT: 13, COLOR_BUFFER_BIT: 14, DEPTH_BUFFER_BIT: 15, LEQUAL: 16, NO_ERROR: 0,
     createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, getShaderInfoLog: () => '', createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, getProgramInfoLog: () => '', useProgram() {},
-    getUniformLocation: (p, n) => ({ n }), getAttribLocation: () => 0, createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, enable() {}, disable() {}, depthFunc() {}, depthMask() {}, viewport() {}, clearColor() {}, clear() {}, isContextLost: () => false, getError: () => 0,
-    uniform1f: (l, v) => check(l.n, [v], 1), uniform2fv: (l, v) => check(l.n, v, 2), uniform3fv: (l, v) => check(l.n, v, 3), uniform4fv: (l, v) => check(l.n, v, l.n === 'uSh' ? 32 : 4), uniformMatrix3fv: (l, t, v) => check(l.n, v, 9), uniformMatrix4fv: (l, t, v) => check(l.n, v, 16),
+    getUniformLocation: (p, n) => ({ n }), getAttribLocation: () => 0, createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, enable() {}, disable() {}, depthFunc() {}, depthMask() {}, colorMask() {}, blendFunc() {}, viewport() {}, clearColor() {}, clear() {}, isContextLost: () => false, getError: () => 0,
+    uniform1f: (l, v) => check(l.n, [v], 1), uniform2fv: (l, v) => check(l.n, v, 2), uniform3fv: (l, v) => check(l.n, v, 3), uniform4fv: (l, v) => check(l.n, v, l.n === 'uSh' ? 48 : 4), uniformMatrix3fv: (l, t, v) => check(l.n, v, 9), uniformMatrix4fv: (l, t, v) => check(l.n, v, 16),
     drawElements: () => { calls.draws++; }
   }, {});
   return { gl, calls, canvas: { width: 400, height: 300, getContext: () => gl } };
@@ -75,7 +77,9 @@ test('the 3D view draws every body part on every frame of the turn, with only fi
     const sc = sceneFor(m, ft, { aspect: 4 / 3, yaw: v.yaw, pitch: v.pitch, left });
     const before = calls.draws;
     R.draw(sc);
-    assert.equal(calls.draws - before, sc.parts.length + 1, 'floor and every part drawn at frame ' + ft);
+    // the floor, every part of you, and every part of uke twice (its depth, then its see-through colour)
+    assert.equal(calls.draws - before, sc.parts.length + 1 + 2 * sc.ghost.length, 'floor and every part drawn at frame ' + ft);
+    assert.ok(sc.ghost.length > 20, 'uke is drawn at frame ' + ft);
   }
   assert.deepEqual(calls.bad, []);
   void gl;
@@ -152,8 +156,30 @@ test('the arms follow O-goshi grip paths: no swapped sides, no arm through the b
     // kuzushi lifts the pulling hand, kake brings it down again
     const T0 = torso(m.J[range[0]]), lift = Math.max(...m.J.slice(range[0], range[1]).map(J => torso(J).loc(J[pull[2]])[1])) - T0.loc(m.J[range[0]][pull[2]])[1];
     assert.ok(lift > 0.15, 'the pulling hand lifts ' + lift.toFixed(2) + ' m in kuzushi');
-    // the wrapping hand ends behind your back (round uke's back), at about belt height
-    const Je = m.J[range[1]], Te = torso(Je), e = Te.loc(Je[wrap[2]]);
-    assert.ok(e[2] > 0.1 && e[1] < 0.45 * Math.hypot(...sub(Te.shM, Te.hipM)) + 0.05, 'wrapping hand ends behind at belt height: ' + e.map(x => x.toFixed(2)));
+    // at the deepest point of the load the wrapping hand is behind your back (flat on uke's lower back),
+    // at about belt height
+    let fd = range[0]; for (let f = range[0]; f <= range[1]; f++) if (m.J[f][23][1] + m.J[f][24][1] < m.J[fd][23][1] + m.J[fd][24][1]) fd = f;
+    const Je = m.J[fd], Te = torso(Je), e = Te.loc(Je[wrap[2]]), ub = Te.loc(mid(m.U[fd][23], m.U[fd][24]));
+    assert.ok(e[2] > 0.1 && Math.abs(e[1] - ub[1]) < 0.12, 'wrapping hand at the load is behind at uke\'s belt height: ' + e.map(x => x.toFixed(2)) + ' uke hips ' + ub.map(x => x.toFixed(2)));
+  }
+});
+
+test('O-goshi mechanics with uke: hips below uke\'s belt, sleeve held to the end, uke turns over the hip and lands', () => {
+  for (const { m, range, left } of SIDES) {
+    const H = m.height, hip = J => mid(J[23], J[24]), sh = J => mid(J[11], J[12]), dist = (a, b) => Math.hypot(...sub(a, b));
+    let fd = range[0]; for (let f = range[0]; f <= range[1]; f++) if (hip(m.J[f])[1] < hip(m.J[fd])[1]) fd = f;
+    // deep load: your hips well below uke's belt, and uke's chest on your back (close, but not inside you)
+    assert.ok(hip(m.J[fd])[1] < hip(m.U[fd])[1] - 0.08 * H, 'hips below uke\'s belt at the load');
+    const T = torso(m.J[fd]), c = T.loc(sh(m.U[fd]));
+    assert.ok(c[2] > 0.05 && c[2] < 0.35, 'uke\'s chest is on your back at the load: ' + c.map(x => x.toFixed(2)));
+    // the pulling hand keeps uke's sleeve from the load to the finish
+    const pull = left ? 16 : 15, held = left ? 15 : 16;
+    for (let f = fd; f <= range[1]; f++) assert.ok(dist(m.J[f][pull], m.U[f][held]) < 0.16, 'sleeve let go at frame ' + f);
+    // uke goes over: hips above shoulders and feet high at some point, then lands on the mat
+    let over = false; for (let f = fd; f <= range[1]; f++) { const q = m.U[f]; if (hip(q)[1] > sh(q)[1] + 0.2 && Math.max(q[27][1], q[28][1]) > 0.6 * H) over = true; }
+    assert.ok(over, 'uke turns over your hip with legs up');
+    assert.ok(hip(m.U[range[1]])[1] < 0.2, 'uke lands on the mat');
+    // you finish standing over uke
+    assert.ok(hip(m.J[range[1]])[1] > 0.42 * H, 'you finish standing');
   }
 });
