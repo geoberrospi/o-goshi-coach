@@ -217,9 +217,9 @@ export function bodyParts(J, height = 1.7, C = COLORS) {
     if (len(d) < 0.03 || len(d) > 0.16) d = mul(norm(fa), 0.08);
     const dn = norm(d), across = sub(J[idx], J[pk]);
     const hint = len(across) > 0.008 ? across : cross(dn, up);
-    const palmEnd = add(J[w], mul(dn, 0.075 * h));
+    const palmEnd = add(J[w], mul(dn, 0.055 * h));
     tube(J[w], palmEnd, [0.036, 0.022, 0.042, 0.021], { hint, color: C.skin, mat: MATS.skin });
-    tube(palmEnd, add(palmEnd, mul(dn, 0.04 * h)), [0.04, 0.02, 0.036, 0.017], { hint, color: C.skin, mat: MATS.skin });
+    tube(palmEnd, add(palmEnd, mul(dn, 0.03 * h)), [0.04, 0.02, 0.036, 0.017], { hint, color: C.skin, mat: MATS.skin });
     const tb = add(J[w], mul(dn, 0.025 * h)), td = sub(J[th], tb);
     const tEnd = len(td) > 0.02 && len(td) < 0.12 ? add(tb, mul(norm(td), 0.06 * h)) : add(tb, mul(norm(add(dn, mul(norm(hint), -0.6))), 0.06 * h));
     tube(tb, tEnd, [0.014, 0.014, 0.011, 0.011], { color: C.skin, mat: MATS.skin });

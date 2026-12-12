@@ -1,3 +1,3 @@
-# Handoff: O-Goshi Coach 0.9.3
+# Handoff: O-Goshi Coach 0.9.4
 
-Jarvis fix from screenshot: wrapping wrist stops on uke lower back instead of protruding past flank; elbow routed farther outside/down so forearm bends around waist, not straight through uke.
+Wrapping wrist pulled back onto uke near lower back, shorter reach, visible elbow bend around flank.
