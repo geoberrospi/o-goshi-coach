@@ -60,7 +60,7 @@ const END = 4.9;
 // The wrapping hand's box in your trunk's frame (fractions of height from your hip centre): a little to
 // either side of your spine, from just above your hip joints to a hand's width over the belt, and round
 // uke's back no further than uke's lower back.
-export const WRAP = { left: [-0.12, 0.02], up: [0.02, 0.075], back: [0.13, 0.19] };
+export const WRAP = { left: [-0.02, 0.07], up: [0.02, 0.07], back: [0.14, 0.18] };
 const FOOT = { ballToAnkle: 0.085, ankleH: 0.04, ballToHeel: 0.105, ballToToe: 0.025, lift: 0.05 };
 
 // The beats of the throw, in keyframe time. The simulation names them as it plays.
@@ -332,7 +332,7 @@ function pose(t, R) {
   const lArm = armPoints(P, P[11], lwT, local(curve(K, t, k => k.lp)), 13, 15, 17, 19, 21);
   // the wrapping elbow points down at the mat (and out to your right) while the hand is on uke's back,
   // not back along your trunk, so a bent-over trunk never carries the elbow up above the shoulder
-  const elbowDown = norm(sum(mul(leftS, -0.75), [0, -0.85, 0], mul(T.backS, 0.35)));
+  const elbowDown = norm(sum(mul(leftS, -0.9), [0, -0.9, 0], mul(T.backS, 0.45)));
   const rPole = mix(local(curve(K, t, k => k.rp)), elbowDown, ramp(t, 2.7, 3.0) * (1 - ramp(t, 3.85, 4.1)));
   armPoints(P, P[12], rwT, rPole, 14, 16, 18, 20, 22);
 
